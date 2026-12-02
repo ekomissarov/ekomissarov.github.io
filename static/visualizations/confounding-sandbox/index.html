@@ -1,0 +1,668 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Песочница конфаундинга</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+  /* Layout: одна колонка. Сверху заголовок с переключателем языка и слайдеры,
+     под ними гистограмма с легендой, ниже вердикт простыми словами и блок для аналитиков. */
+  :root {
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --ink: #191919;
+    --ink-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --code-bg: rgba(11, 11, 11, 0.06);
+    --s-all: #8a8a8a;
+    --s-control: #257de0;
+    --s-test: #f47230;
+    --st-good: #0aac23;
+    --st-warn: #fbb315;
+    --st-on-warn: #0b0b0b;
+    --st-on-good: #ffffff;
+    --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --ink-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --code-bg: rgba(255, 255, 255, 0.08);
+      --s-all: #9c9c9c;
+      --s-control: #338ced;
+      --s-test: #e76624;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --code-bg: rgba(255, 255, 255, 0.08);
+    --s-all: #9c9c9c;
+    --s-control: #338ced;
+    --s-test: #e76624;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.55;
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .top > div { min-width: 0; }
+  h1 { font-size: clamp(24px, 4.5vw, 32px); line-height: 1.15; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+  .lede { margin: 0; color: var(--ink-2); max-width: 65ch; }
+
+  /* Language switch */
+  .lang { flex: none; display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--surface); gap: 2px; }
+  .lang button { font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .03em; color: var(--ink-2); background: transparent; border: 0; border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .lang button:focus-visible { outline: 2px solid var(--s-control); outline-offset: 2px; }
+
+  /* Controls */
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; }
+  .control { min-width: 0; }
+  .control.wide { grid-column: 1 / -1; }
+  .control label { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 500; margin-bottom: 6px; }
+  .control .val { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; white-space: nowrap; }
+  input[type="range"] { width: 100%; accent-color: var(--s-control); margin: 0; }
+  input[type="range"]:focus-visible { outline: 2px solid var(--s-control); outline-offset: 4px; border-radius: 4px; }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0; }
+  .card h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+  .lg { display: inline-flex; align-items: center; gap: 7px; }
+  .lg b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; flex: none; }
+  .sw.all { background: var(--s-all); opacity: .45; }
+  .sw.ctl { background: var(--s-control); opacity: .6; }
+  .sw.tst { background: var(--s-test); opacity: .6; }
+  .lg svg { display: block; flex: none; }
+
+  .plot { position: relative; }
+  .plot svg { display: block; width: 100%; touch-action: pan-y; }
+  .plot text { font-family: var(--font-ui); font-size: 11px; fill: var(--ink-2); }
+  .plot .axis-title { font-size: 12px; }
+  .plot .gridline { stroke: var(--grid); stroke-width: 1; }
+  .plot .baseline { stroke: var(--axis); stroke-width: 1; }
+  .tip { position: absolute; pointer-events: none; z-index: 2; background: var(--surface); border: 1px solid var(--border);
+         border-radius: 8px; padding: 8px 10px; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 14px rgba(0,0,0,.14); min-width: 150px; }
+  .tip .t { color: var(--ink-2); margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+  .tip .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .tip .row span:first-child { display: inline-flex; align-items: center; gap: 6px; }
+  .tip .row b { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .caption { margin: 10px 0 0; font-size: 12px; color: var(--ink-2); }
+
+  details { margin-top: 12px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--ink-2); width: fit-content; }
+  summary:focus-visible { outline: 2px solid var(--s-control); outline-offset: 3px; border-radius: 3px; }
+  .scroll { overflow-x: auto; max-height: 320px; overflow-y: auto; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid var(--grid); text-align: left; }
+  th { font-weight: 500; color: var(--ink-2); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Verdict */
+  .verdict { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+  .verdict h2 { margin: 0; font-size: clamp(17px, 3.4vw, 20px); line-height: 1.25; font-weight: 600; text-wrap: balance; }
+  .badge { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; }
+  .badge.good { background: var(--st-good); color: var(--st-on-good); }
+  .badge.warn { background: var(--st-warn); color: var(--st-on-warn); }
+  .prose p { margin: 0 0 10px; max-width: 68ch; }
+  .prose p:last-child { margin-bottom: 0; }
+  .takeaway { color: var(--ink-2); }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
+  h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+  code { font-family: var(--font-mono); font-size: 0.9em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .params { margin: 0 0 10px; }
+  .kv { max-width: 560px; margin-top: 12px; }
+
+  @media (max-width: 560px) {
+    .controls { grid-template-columns: 1fr; }
+    .card { padding: 14px; }
+  }
+</style>
+
+<main>
+  <header class="top">
+    <div>
+      <h1 data-i18n="h1"></h1>
+      <p class="lede" data-i18n="lede"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language / Язык">
+      <button type="button" data-lang="ru" aria-pressed="false">RU</button>
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+    </div>
+  </header>
+
+  <section class="controls" id="controls">
+    <div class="control wide">
+      <label for="eff"><span data-i18n="lbl_eff"></span><span class="val" id="eff-v"></span></label>
+      <input type="range" id="eff" min="-120" max="120" step="5" value="0">
+    </div>
+    <div class="control">
+      <label for="xy"><span data-i18n="lbl_xy"></span><span class="val" id="xy-v"></span></label>
+      <input type="range" id="xy" min="0" max="200" step="5" value="70">
+    </div>
+    <div class="control">
+      <label for="xt"><span data-i18n="lbl_xt"></span><span class="val" id="xt-v"></span></label>
+      <input type="range" id="xt" min="0" max="200" step="5" value="80">
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="chart-h">
+    <h2 id="chart-h" data-i18n="chart_h"></h2>
+    <div class="legend" id="legend"></div>
+    <div class="plot" id="plot">
+      <div id="svgbox"></div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+    <p class="caption" data-i18n="caption"></p>
+    <details>
+      <summary data-i18n="table_toggle"></summary>
+      <div class="scroll">
+        <table>
+          <thead><tr><th data-i18n="th_range"></th><th class="num" data-i18n="th_all"></th><th class="num" data-i18n="th_ctl"></th><th class="num" data-i18n="th_tst"></th></tr></thead>
+          <tbody id="bins-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="card prose" aria-live="polite" id="explain"></section>
+</main>
+
+<script>
+// CORE-START
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Базовые случайные числа генерируются один раз (как фиксированный seed в ноутбуке),
+// поэтому при движении слайдеров меняются только коэффициенты, а не сам шум.
+function makeBase(n, seed) {
+  const rnd = mulberry32(seed);
+  let spare = null;
+  function normal() {
+    if (spare !== null) { const s = spare; spare = null; return s; }
+    let u = 0; while (u === 0) u = rnd();
+    const v = rnd();
+    const r = Math.sqrt(-2 * Math.log(u));
+    spare = r * Math.sin(2 * Math.PI * v);
+    return r * Math.cos(2 * Math.PI * v);
+  }
+  const locX = -1 + 2 * rnd();
+  const X = new Float64Array(n), U = new Float64Array(n), E = new Float64Array(n);
+  for (let i = 0; i < n; i++) X[i] = locX + normal();
+  for (let i = 0; i < n; i++) U[i] = rnd();
+  for (let i = 0; i < n; i++) E[i] = normal();
+  return { n, X, U, E, locX };
+}
+
+// Аналог generate_data(): один конфаундер, без инструментов и ковариат.
+function generate(base, effect, xyCoef, xtCoef) {
+  const n = base.n;
+  const y = new Float64Array(n), t = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = base.X[i];
+    let score = xtCoef * x;
+    score = Math.max(-30, Math.min(30, score));
+    const p = 1 / (1 + Math.exp(-score));
+    t[i] = base.U[i] < p ? 1 : 0;
+    y[i] = xyCoef * x + effect * t[i] + base.E[i];
+  }
+  return { y, t };
+}
+
+function meanVar(arr) {
+  const n = arr.length;
+  let s = 0; for (let i = 0; i < n; i++) s += arr[i];
+  const m = s / n;
+  let q = 0; for (let i = 0; i < n; i++) { const d = arr[i] - m; q += d * d; }
+  return { n, mean: m, variance: n > 1 ? q / (n - 1) : NaN };
+}
+
+function compute(base, effPct, xyPct, xtPct) {
+  const effect = effPct / 100, xy = xyPct / 100, xt = xtPct / 100;
+  const { y, t } = generate(base, effect, xy, xt);
+  const ctl = [], tst = [];
+  for (let i = 0; i < y.length; i++) (t[i] === 0 ? ctl : tst).push(y[i]);
+  const c = meanVar(ctl), s = meanVar(tst);
+  const diff = s.mean - c.mean;
+  const bias = diff - effect;
+  const se = Math.sqrt(c.variance / c.n + s.variance / s.n);
+  return { effect, xy, xt, effPct, xyPct, xtPct, y, t, c, s, diff, bias, se };
+}
+
+function fmt2(v) {
+  const r = Math.round(v * 100) / 100;
+  const z = r === 0 ? 0 : r;
+  return (z >= 0 ? "+" : "−") + Math.abs(z).toFixed(2);
+}
+function fmt3(v) {
+  const z = Math.abs(v) < 0.0005 ? 0 : v;
+  return (z >= 0 ? "+" : "−") + Math.abs(z).toFixed(3);
+}
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function md(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+}
+
+// L: "ru" | "en". Возвращает все тексты объяснения на выбранном языке.
+function explain(r, L) {
+  const P = (ru, en) => (L === "ru" ? ru : en);
+  const { effect, xy, xt, diff, bias, se } = r;
+
+  const comparePhrase = (v) => Math.abs(v) < 2 * se
+    ? P("почти не отличается от группы без фичи", "is almost the same as in the group without the feature")
+    : P(`${v > 0 ? "выше" : "ниже"}, чем у группы без фичи, на **${Math.abs(v).toFixed(2)}**`,
+        `is ${v > 0 ? "higher" : "lower"} than in the group without the feature by **${Math.abs(v).toFixed(2)}**`);
+
+  let ed, en_;
+  if (effect > 0) { ed = P("повышает метрику", "raises the metric"); en_ = P("пользу", "benefit"); }
+  else if (effect < 0) { ed = P("снижает метрику", "lowers the metric"); en_ = P("вред", "harm"); }
+  else { ed = P("ни на что не влияет", "has no effect on anything"); en_ = P("эффект", "effect"); }
+
+  const REASON = P(
+    "Её чаще получают активные пользователи, а у них метрика выше и без всякой фичи. " +
+    "Поэтому разница между группами складывается из двух частей: " +
+    "настоящего эффекта фичи и разницы между самими пользователями.",
+    "Active users get it more often, and their metric is higher even without any feature. " +
+    "So the difference between the groups is made of two parts: " +
+    "the real effect of the feature and the difference between the users themselves.");
+
+  let case8;
+  if (Math.abs(diff) < 2 * se) {
+    case8 = P(
+      `**Ловушка: эффект спрятан.** Фича на самом деле ${ed}, но сравнение групп этого не видит. ${REASON} ` +
+      "Здесь эти две части почти погасили друг друга, и кажется, что фича ни на что не влияет.",
+      `**Trap: the effect is hidden.** The feature actually ${ed}, but the group comparison can't see it. ${REASON} ` +
+      "Here the two parts almost cancel each other out, so the feature looks like it does nothing.");
+  } else if (Math.sign(diff) !== Math.sign(effect)) {
+    case8 = P(
+      `**Ловушка: знак перевернулся.** Фича на самом деле ${ed}, а сравнение групп показывает обратное. ${REASON} ` +
+      "Здесь разница между пользователями сильнее эффекта фичи и меняет вывод на противоположный.",
+      `**Trap: the sign flipped.** The feature actually ${ed}, but the group comparison shows the opposite. ${REASON} ` +
+      "Here the difference between users is stronger than the feature's effect and reverses the conclusion.");
+  } else if (Math.abs(diff) > Math.abs(effect)) {
+    case8 = P(
+      `**Ловушка.** Фича действительно ${ed}, но сравнение групп преувеличивает её ${en_}. ${REASON}`,
+      `**Trap.** The feature really ${ed}, but the group comparison exaggerates its ${en_}. ${REASON}`);
+  } else {
+    case8 = P(
+      `**Ловушка.** Фича действительно ${ed}, но сравнение групп преуменьшает её ${en_}. ${REASON}`,
+      `**Trap.** The feature really ${ed}, but the group comparison understates its ${en_}. ${REASON}`);
+  }
+
+  // [номер, простое объяснение, технический заголовок, техническое объяснение, есть ли bias]
+  const CASES = {
+    "000": [1,
+      P("Фича ни на что не влияет, а пользователи попали в группы случайно. Группы одинаковые, поэтому их средние совпадают. Сравнение честно показывает: эффекта нет.",
+        "The feature does nothing, and users landed in the groups at random. The groups are alike, so their means match. The comparison honestly shows: no effect."),
+      P("Классический A/A-тест", "Classic A/A test"),
+      P("Treatment рандомизирован, эффекта нет. **Bias нет**, разница средних ≈ 0.",
+        "Treatment is randomized, there is no effect. **No bias**, difference in means ≈ 0."), false],
+    "001": [2,
+      P(`Обычный A/B-тест: пользователи попали в группы случайно, и фича ${ed}. Группы отличаются только тем, есть у них фича или нет, поэтому вся разница между ними — заслуга фичи.`,
+        `A standard A/B test: users landed in the groups at random, and the feature ${ed}. The groups differ only in whether they have the feature, so the whole difference between them is due to the feature.`),
+      P("Классический A/B-тест", "Classic A/B test"),
+      P("Treatment рандомизирован, есть causal effect. **Bias нет**, разница средних ≈ `effect`.",
+        "Treatment is randomized, there is a causal effect. **No bias**, difference in means ≈ `effect`."), false],
+    "100": [3,
+      P("Фичу чаще получают активные пользователи, поэтому группы различаются по составу. Но в этом примере активность никак не влияет на метрику, так что разный состав групп сравнение не портит. Фича ничего не делает, и сравнение это честно показывает.",
+        "Active users get the feature more often, so the groups differ in composition. But in this example activity has no effect on the metric, so the different mix doesn't spoil the comparison. The feature does nothing, and the comparison shows this honestly."),
+      "`X → T`" + P(", но ", ", but ") + "`X ↛ Y`",
+      P("Группы отличаются по `X`, но это не влияет на outcome. **Bias нет**, разница средних ≈ 0.",
+        "The groups differ in `X`, but this doesn't affect the outcome. **No bias**, difference in means ≈ 0."), false],
+    "101": [4,
+      P(`Фичу чаще получают активные пользователи, поэтому группы различаются по составу. Но активность на метрику не влияет, так что это не мешает. Фича ${ed}, и разница между группами — честный эффект фичи.`,
+        `Active users get the feature more often, so the groups differ in composition. But activity doesn't affect the metric, so it doesn't get in the way. The feature ${ed}, and the difference between the groups is the honest effect of the feature.`),
+      "`X → T` " + P("и", "and") + " `T → Y`" + P(", но ", ", but ") + "`X ↛ Y`",
+      P("Treatment не рандомизирован, однако confounding отсутствует. **Bias нет**, разница средних ≈ `effect`.",
+        "Treatment is not randomized, but there is no confounding. **No bias**, difference in means ≈ `effect`."), false],
+    "010": [5,
+      P("Активные пользователи сильно отличаются по метрике от неактивных, но фича раздаётся случайно, поэтому в обеих группах одинаковая смесь тех и других. Сравнение честное: фича ничего не делает. Метрика при этом сильнее «скачет», поэтому для уверенного вывода нужно больше данных.",
+        "Active users differ a lot from inactive ones in the metric, but the feature is assigned at random, so both groups have the same mix of the two. The comparison is fair: the feature does nothing. The metric does jump around more, though, so a confident conclusion needs more data."),
+      "`X → Y`" + P(", но ", ", but ") + "`X ↛ T`",
+      P("Treatment рандомизирован. **Bias нет**, разница средних ≈ 0. При этом `X` увеличивает вариативность `Y`.",
+        "Treatment is randomized. **No bias**, difference in means ≈ 0. However, `X` increases the variance of `Y`."), false],
+    "011": [6,
+      P(`Обычный A/B-тест: фича раздаётся случайно и ${ed}. Активность сильно влияет на метрику, но в обеих группах активных поровну, поэтому разница между группами — честный эффект фичи. Если учесть активность в анализе, результат станет точнее.`,
+        `A standard A/B test: the feature is assigned at random and ${ed}. Activity strongly affects the metric, but both groups have equally many active users, so the difference between the groups is the honest effect of the feature. Accounting for activity in the analysis would make the result more precise.`),
+      P("Классический A/B-тест с прогностической ковариатой", "Classic A/B test with a predictive covariate"),
+      P("`X → Y`, но treatment рандомизирован. **Bias нет**, разница средних ≈ `effect`. `X` можно использовать для variance reduction.",
+        "`X → Y`, but treatment is randomized. **No bias**, difference in means ≈ `effect`. `X` can be used for variance reduction."), false],
+    "110": [7,
+      P("**Ловушка.** Фича на самом деле ничего не делает. Но её чаще получают активные пользователи, а у них метрика выше и без всякой фичи. В итоге группа с фичей выглядит лучше, и кажется, что фича работает. Это иллюзия: мы видим разницу между пользователями, а не эффект фичи.",
+        "**Trap.** The feature actually does nothing. But active users get it more often, and their metric is higher even without any feature. As a result the group with the feature looks better, and it seems the feature works. This is an illusion: we see the difference between users, not the effect of the feature."),
+      P("Классический confounding: ", "Classic confounding: ") + "`T ← X → Y`",
+      P("Истинный эффект = 0, но разница средних ≠ 0. **Есть bias.**",
+        "True effect = 0, but the difference in means ≠ 0. **There is bias.**"), true],
+    "111": [8, case8,
+      "Causal effect + confounding",
+      P("Есть и `T → Y`, и `T ← X → Y`. Разница средних = настоящий эффект **плюс confounding bias**. Если знаки эффекта и bias разные, bias может спрятать эффект или перевернуть его знак. **Есть bias.**",
+        "Both `T → Y` and `T ← X → Y` are present. Difference in means = the true effect **plus confounding bias**. If the effect and the bias have opposite signs, the bias can hide the effect or flip its sign. **There is bias.**"), true],
+  };
+
+  // ключ: x_t ≠ 0, x_y ≠ 0, effect ≠ 0
+  const key = (r.xtPct !== 0 ? "1" : "0") + (r.xyPct !== 0 ? "1" : "0") + (r.effPct !== 0 ? "1" : "0");
+  const [num, plain, title, text, hasBias] = CASES[key];
+
+  let verdict, numbers;
+  if (hasBias) {
+    verdict = P("Простому сравнению групп верить нельзя", "The plain group comparison can't be trusted");
+    if (r.effPct === 0) {
+      numbers = P(
+        `Метрика у группы с фичей ${comparePhrase(diff)}, хотя настоящий эффект фичи равен **0**. Вся эта разница (${fmt2(diff)}) — не заслуга фичи, а разница между пользователями.`,
+        `The metric in the feature group ${comparePhrase(diff)}, although the true effect of the feature is **0**. All of this difference (${fmt2(diff)}) is not the feature's doing but the difference between users.`);
+    } else {
+      numbers = P(
+        `Метрика у группы с фичей ${comparePhrase(diff)}. Из этой разницы (${fmt2(diff)}) настоящий эффект фичи — **${fmt2(effect)}**, а **${fmt2(bias)}** — искажение из-за того, что фичу чаще получали активные пользователи.`,
+        `The metric in the feature group ${comparePhrase(diff)}. Of this difference (${fmt2(diff)}) the true effect of the feature is **${fmt2(effect)}**, and **${fmt2(bias)}** is distortion because active users received the feature more often.`);
+    }
+  } else {
+    verdict = P("Простому сравнению групп можно верить", "The plain group comparison can be trusted");
+    numbers = P(
+      `Настоящий эффект фичи — **${fmt2(effect)}**, сравнение групп показывает **${fmt2(diff)}**. Небольшое расхождение — случайный шум.`,
+      `The true effect of the feature is **${fmt2(effect)}**, the group comparison shows **${fmt2(diff)}**. The small gap is random noise.`);
+  }
+  return { num, plain, title, text, hasBias, verdict, numbers, xt, xy, effect, key };
+}
+// CORE-END
+
+const STR = {
+  ru: {
+    title: "Песочница конфаундинга",
+    h1: "Песочница конфаундинга",
+    lede: "Двигайте слайдеры и смотрите, в каких случаях простое сравнение групп с фичей и без неё показывает правду, а в каких обманывает. Данные синтетические: 10 000 пользователей.",
+    lbl_eff: "Настоящий эффект фичи (в единицах метрики)",
+    lbl_xy: "Влияние конфаундера на целевую метрику",
+    lbl_xt: "Влияние конфаундера на вероятность получить фичу (тритмент)",
+    chart_h: "Распределение метрики y",
+    caption: "Контроль: пользователи без фичи (T = 0). Тест: пользователи с фичей (T = 1). Наведите курсор на интервал, чтобы увидеть числа.",
+    table_toggle: "Показать таблицу по интервалам",
+    th_range: "Интервал y", th_all: "Вся выборка", th_ctl: "Контроль", th_tst: "Тест",
+    lg_all: "Вся выборка", lg_ctl: "Контроль", lg_tst: "Тест",
+    lg_mean_ctl: "Среднее контроля", lg_mean_tst: "Среднее теста",
+    ax_y: "Количество наблюдений",
+    tip_range: (a, b) => `y от ${a} до ${b}`,
+    chart_label: (c, t) => `Гистограмма метрики y. Среднее контроля ${c}, среднее теста ${t}.`,
+    analysts: (n, title) => `Для аналитиков. Случай ${n} из 8: ${title}`,
+    th_val: "Значение",
+    r_effect: "Истинный эффект (`effect`)",
+    r_diff: "Наивная оценка (разница средних)",
+    r_bias: "Отклонение оценки от истины (bias + шум)",
+    r_se: "Стандартная ошибка разницы средних",
+    takeaway: "**Главная мысль:** сравнение групп обманывает, только когда одно и то же (например, активность пользователя) одновременно влияет и на то, кто получил фичу, и на саму метрику. Такое искажение может преувеличить пользу фичи, спрятать её вред или даже выдать вредную фичу за полезную. Случайное распределение по группам, как в A/B-тесте, разрывает первую связь, поэтому A/B-тесту можно верить.",
+    foot: "Bias возникает только когда `x_t ≠ 0` и `x_y ≠ 0`. Значение `effect` определяет наличие реального causal effect, но само по себе не определяет наличие bias. Классический рандомизированный A/B — это вся область `x_t = 0`: тогда `T` не зависит от `X`.",
+    locale: "ru-RU"
+  },
+  en: {
+    title: "Confounding Sandbox",
+    h1: "Confounding Sandbox",
+    lede: "Move the sliders and see when a simple comparison of groups with and without the feature tells the truth, and when it misleads. The data is synthetic: 10,000 users.",
+    lbl_eff: "True effect of the feature (in metric units)",
+    lbl_xy: "Confounder's effect on the target metric",
+    lbl_xt: "Confounder's effect on the probability of getting the feature (treatment)",
+    chart_h: "Distribution of metric y",
+    caption: "Control: users without the feature (T = 0). Test: users with the feature (T = 1). Hover over a bin to see the numbers.",
+    table_toggle: "Show table by bin",
+    th_range: "y range", th_all: "Whole sample", th_ctl: "Control", th_tst: "Test",
+    lg_all: "Whole sample", lg_ctl: "Control", lg_tst: "Test",
+    lg_mean_ctl: "Control mean", lg_mean_tst: "Test mean",
+    ax_y: "Number of observations",
+    tip_range: (a, b) => `y from ${a} to ${b}`,
+    chart_label: (c, t) => `Histogram of metric y. Control mean ${c}, test mean ${t}.`,
+    analysts: (n, title) => `For analysts. Case ${n} of 8: ${title}`,
+    th_val: "Value",
+    r_effect: "True effect (`effect`)",
+    r_diff: "Naive estimate (difference in means)",
+    r_bias: "Deviation of the estimate from the truth (bias + noise)",
+    r_se: "Standard error of the difference in means",
+    takeaway: "**Main idea:** a group comparison misleads only when the same thing (for example, user activity) affects both who received the feature and the metric itself. Such distortion can exaggerate the feature's benefit, hide its harm, or even make a harmful feature look useful. Random assignment to groups, as in an A/B test, breaks the first link, so an A/B test can be trusted.",
+    foot: "Bias appears only when `x_t ≠ 0` and `x_y ≠ 0`. The value of `effect` determines whether a real causal effect exists, but by itself doesn't determine whether there is bias. A classic randomized A/B is the whole region `x_t = 0`: then `T` doesn't depend on `X`.",
+    locale: "en-US"
+  }
+};
+
+(function () {
+  const N = 10000;
+  const base = makeBase(N, 555);
+  const $ = (id) => document.getElementById(id);
+  const els = { eff: $("eff"), xy: $("xy"), xt: $("xt") };
+  const BINS = 20;
+  let last = null, geo = null;
+
+  let lang = "en";
+  try { const s = localStorage.getItem("confounding-lang"); if (s === "ru" || s === "en") lang = s; } catch (e) {}
+  const S = () => STR[lang];
+
+  const tickFmt = (v, step) => {
+    const s = step >= 1 ? String(Math.round(v)) : v.toFixed(step >= 0.1 ? 1 : 2);
+    return s.replace("-", "−");
+  };
+  function niceStep(raw) {
+    const p = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  }
+
+  function histogram(r) {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < r.y.length; i++) { const v = r.y[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const w = (hi - lo) / BINS;
+    const all = new Array(BINS).fill(0), ctl = new Array(BINS).fill(0), tst = new Array(BINS).fill(0);
+    for (let i = 0; i < r.y.length; i++) {
+      let b = Math.floor((r.y[i] - lo) / w);
+      if (b >= BINS) b = BINS - 1;
+      all[b]++;
+      (r.t[i] === 0 ? ctl : tst)[b]++;
+    }
+    return { lo, hi, w, all, ctl, tst };
+  }
+
+  function applyStatic() {
+    document.documentElement.lang = lang;
+    document.title = S().title;
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = S()[el.dataset.i18n]; });
+    document.querySelectorAll(".lang button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+    $("controls").setAttribute("aria-label", lang === "ru" ? "Параметры" : "Parameters");
+  }
+
+  function renderReadouts() {
+    $("eff-v").textContent = fmt2(els.eff.value / 100);
+    $("xy-v").textContent = (els.xy.value / 100).toFixed(2);
+    $("xt-v").textContent = (els.xt.value / 100).toFixed(2);
+  }
+
+  function renderLegend(r) {
+    const s = S(), loc = s.locale;
+    $("legend").innerHTML =
+      `<span class="lg"><i class="sw all"></i>${s.lg_all} <b>${N.toLocaleString(loc)}</b></span>` +
+      `<span class="lg"><i class="sw ctl"></i>${s.lg_ctl} <b>${r.c.n.toLocaleString(loc)}</b></span>` +
+      `<span class="lg"><i class="sw tst"></i>${s.lg_tst} <b>${r.s.n.toLocaleString(loc)}</b></span>` +
+      `<span class="lg"><svg width="22" height="10" aria-hidden="true"><line x1="0" y1="5" x2="22" y2="5" stroke="var(--s-control)" stroke-width="2"/></svg>${s.lg_mean_ctl}: <b>${r.c.mean.toFixed(3)}</b></span>` +
+      `<span class="lg"><svg width="22" height="10" aria-hidden="true"><line x1="0" y1="5" x2="22" y2="5" stroke="var(--s-test)" stroke-width="2" stroke-dasharray="5 3"/></svg>${s.lg_mean_tst}: <b>${r.s.mean.toFixed(3)}</b></span>`;
+  }
+
+  function renderChart(r) {
+    const s = S(), loc = s.locale;
+    const box = $("svgbox");
+    const W = Math.max(260, box.clientWidth || $("plot").clientWidth || 720);
+    const narrow = W < 520;
+    const H = narrow ? 270 : 330;
+    const m = { t: 10, r: 12, b: 44, l: narrow ? 46 : 58 };
+    const pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const h = histogram(r);
+
+    const yMaxRaw = Math.max.apply(null, h.all);
+    const yStep = niceStep(yMaxRaw / 5);
+    const yMax = Math.ceil(yMaxRaw / yStep) * yStep;
+    const X = (v) => m.l + (v - h.lo) / (h.hi - h.lo) * pw;
+    const Y = (v) => m.t + ph - v / yMax * ph;
+
+    let g = "";
+    for (let v = 0; v <= yMax + 1e-9; v += yStep) {
+      const yy = Y(v);
+      g += `<line class="${v === 0 ? "baseline" : "gridline"}" x1="${m.l}" x2="${m.l + pw}" y1="${yy}" y2="${yy}"/>`;
+      g += `<text x="${m.l - 8}" y="${yy + 4}" text-anchor="end">${v.toLocaleString(loc)}</text>`;
+    }
+    const xStep = niceStep((h.hi - h.lo) / (narrow ? 5 : 9));
+    for (let v = Math.ceil(h.lo / xStep) * xStep; v <= h.hi + 1e-9; v += xStep) {
+      const vv = Math.abs(v) < 1e-9 ? 0 : v;
+      g += `<line class="baseline" x1="${X(vv)}" x2="${X(vv)}" y1="${m.t + ph}" y2="${m.t + ph + 4}"/>`;
+      g += `<text x="${X(vv)}" y="${m.t + ph + 17}" text-anchor="middle">${tickFmt(vv, xStep)}</text>`;
+    }
+
+    const bw = pw / BINS;
+    let bars = "";
+    const series = [[h.all, "var(--s-all)", .30], [h.ctl, "var(--s-control)", .45], [h.tst, "var(--s-test)", .45]];
+    for (const [arr, col, op] of series) {
+      for (let i = 0; i < BINS; i++) {
+        if (!arr[i]) continue;
+        const x0 = m.l + i * bw + .5, yy = Y(arr[i]);
+        bars += `<rect x="${x0}" y="${yy}" width="${Math.max(1, bw - 1)}" height="${m.t + ph - yy}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="1" stroke-opacity=".9"/>`;
+      }
+    }
+
+    const lines =
+      `<line x1="${X(r.c.mean)}" x2="${X(r.c.mean)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--s-control)" stroke-width="2"/>` +
+      `<line x1="${X(r.s.mean)}" x2="${X(r.s.mean)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--s-test)" stroke-width="2" stroke-dasharray="6 4"/>`;
+
+    const titles =
+      `<text class="axis-title" x="${m.l + pw / 2}" y="${H - 6}" text-anchor="middle">y</text>` +
+      `<text class="axis-title" transform="translate(12 ${m.t + ph / 2}) rotate(-90)" text-anchor="middle">${s.ax_y}</text>`;
+
+    const label = s.chart_label(r.c.mean.toFixed(3), r.s.mean.toFixed(3));
+    box.innerHTML =
+      `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${label}">` +
+      g + bars + `<rect id="hl" x="0" y="${m.t}" width="${bw}" height="${ph}" fill="var(--ink)" fill-opacity=".07" visibility="hidden"/>` +
+      lines + titles + `</svg>`;
+
+    geo = { W, H, m, pw, ph, bw, h };
+    $("tip").hidden = true;
+
+    const nf = (v) => v.toFixed(2).replace("-", "−");
+    $("bins-body").innerHTML = h.all.map((_, i) => {
+      const a = h.lo + i * h.w, b = a + h.w;
+      return `<tr><td>${nf(a)} … ${nf(b)}</td>` +
+             `<td class="num">${h.all[i]}</td><td class="num">${h.ctl[i]}</td><td class="num">${h.tst[i]}</td></tr>`;
+    }).join("");
+  }
+
+  function renderExplain(r) {
+    const s = S();
+    const e = explain(r, lang);
+    const icon = e.hasBias
+      ? `<span class="badge warn" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 3v6.5M8 12.2v.3" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></span>`
+      : `<span class="badge good" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span>`;
+    $("explain").innerHTML =
+      `<div class="verdict">${icon}<h2>${esc(e.verdict)}</h2></div>` +
+      `<p>${md(e.plain)}</p>` +
+      `<p>${md(e.numbers)}</p>` +
+      `<p class="takeaway">${md(s.takeaway)}</p>` +
+      `<hr>` +
+      `<h3>${md(s.analysts(e.num, e.title))}</h3>` +
+      `<p class="params"><code>x_t = ${+e.xt.toFixed(2)}</code> <code>x_y = ${+e.xy.toFixed(2)}</code> <code>effect = ${+e.effect.toFixed(2)}</code></p>` +
+      `<p>${md(e.text)}</p>` +
+      `<div class="scroll kv"><table><thead><tr><th></th><th class="num">${s.th_val}</th></tr></thead><tbody>` +
+      `<tr><td>${md(s.r_effect)}</td><td class="num">${fmt3(r.effect)}</td></tr>` +
+      `<tr><td>${md(s.r_diff)}</td><td class="num">${fmt3(r.diff)}</td></tr>` +
+      `<tr><td>${md(s.r_bias)}</td><td class="num">${fmt3(r.bias)}</td></tr>` +
+      `<tr><td>${md(s.r_se)}</td><td class="num">${r.se.toFixed(3)}</td></tr>` +
+      `</tbody></table></div>` +
+      `<p class="takeaway" style="margin-top:12px">${md(s.foot)}</p>`;
+  }
+
+  let queued = false;
+  function update() {
+    renderReadouts();
+    last = compute(base, +els.eff.value, +els.xy.value, +els.xt.value);
+    renderLegend(last);
+    renderChart(last);
+    renderExplain(last);
+  }
+  function schedule() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; update(); });
+  }
+  for (const k of ["eff", "xy", "xt"]) els[k].addEventListener("input", schedule);
+
+  document.querySelectorAll(".lang button").forEach((b) => b.addEventListener("click", () => {
+    if (b.dataset.lang === lang) return;
+    lang = b.dataset.lang;
+    try { localStorage.setItem("confounding-lang", lang); } catch (e) {}
+    applyStatic();
+    update();
+  }));
+
+  // Подсказка при наведении на интервал
+  const svgbox = $("svgbox"), tip = $("tip");
+  function showTip(ev) {
+    if (!geo || !last) return;
+    const s = S();
+    const rect = svgbox.getBoundingClientRect();
+    const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+    const { m, pw, ph, bw, h } = geo;
+    const hl = svgbox.querySelector("#hl");
+    if (px < m.l || px > m.l + pw || py < m.t || py > m.t + ph) { tip.hidden = true; if (hl) hl.setAttribute("visibility", "hidden"); return; }
+    const i = Math.min(BINS - 1, Math.floor((px - m.l) / bw));
+    hl.setAttribute("x", m.l + i * bw); hl.setAttribute("visibility", "visible");
+    const nf = (v) => v.toFixed(2).replace("-", "−");
+    const a = h.lo + i * h.w, b = a + h.w;
+    tip.innerHTML =
+      `<div class="t">${s.tip_range(nf(a), nf(b))}</div>` +
+      `<div class="row"><span><i class="sw all"></i>${s.lg_all}</span><b>${h.all[i]}</b></div>` +
+      `<div class="row"><span><i class="sw ctl"></i>${s.lg_ctl}</span><b>${h.ctl[i]}</b></div>` +
+      `<div class="row"><span><i class="sw tst"></i>${s.lg_tst}</span><b>${h.tst[i]}</b></div>`;
+    tip.hidden = false;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = px + 14; if (left + tw > geo.W) left = px - tw - 14;
+    tip.style.left = Math.max(0, left) + "px";
+    tip.style.top = Math.max(0, Math.min(py - th / 2, geo.H - th)) + "px";
+  }
+  svgbox.addEventListener("pointermove", showTip);
+  svgbox.addEventListener("pointerdown", showTip);
+  svgbox.addEventListener("pointerleave", () => { tip.hidden = true; const hl = svgbox.querySelector("#hl"); if (hl) hl.setAttribute("visibility", "hidden"); });
+
+  let lastW = 0;
+  if (window.ResizeObserver) {
+    new ResizeObserver(() => {
+      const w = svgbox.clientWidth;
+      if (w && Math.abs(w - lastW) > 1 && last) { lastW = w; renderChart(last); }
+    }).observe($("plot"));
+  }
+  applyStatic();
+  update();
+})();
+</script>
+
+</body></html>
