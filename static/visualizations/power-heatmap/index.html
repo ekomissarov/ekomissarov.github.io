@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sample size for 80% power</title>
+<style>
+  :root {
+    --bg: #fafafc; --ink: #1e1e28; --muted: #5a5a68; --card: #ffffff; --line: #dcdce6; --blue: #2850c8; --red: #e03a3a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 14px 16px 28px; }
+  .wrap > * { margin-bottom: 14px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 24px; align-items: end; }
+  .slider label, .field label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .slider output { font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--blue); }
+  select { font: inherit; font-size: 15px; width: 100%; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 6px; background: #fff; min-height: 36px; }
+
+  .mapwrap { position: relative; padding: 8px; }
+  canvas { display: block; width: 100%; cursor: crosshair; touch-action: pan-y;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .tip {
+    position: absolute; z-index: 5; pointer-events: none; display: none; min-width: 190px;
+    background: rgba(30,30,40,.94); color: #fff; font-size: 13px; line-height: 1.5;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.3); font-variant-numeric: tabular-nums;
+  }
+  .tip div { display: flex; justify-content: space-between; gap: 14px; }
+  .tip b { font-weight: 600; }
+  .tip .hl { color: #fde725; }
+
+  .info { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .info .row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px solid #f0f0f4; }
+  .info .row:last-of-type { border-bottom: 0; }
+  .info .k { color: var(--muted); }
+  .info .v { font-weight: 600; text-align: right; }
+  .info .hint { color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); border: 2px solid #fff;
+    box-shadow: 0 0 0 1px #888; vertical-align: -1px; margin-right: 4px; }
+  button.small {
+    font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); background: #fff;
+    border-radius: 6px; cursor: pointer; margin-top: 6px; touch-action: manipulation;
+  }
+  button.small:hover { background: #f0f0f6; }
+
+  .method label.opt { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; font-size: 14px; cursor: pointer; }
+  .method input[type=radio] { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--blue); }
+  .method .d { color: var(--muted); font-size: 13px; }
+  .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  button#lang {
+    font: inherit; font-size: 14px; padding: 6px 12px; min-height: 36px;
+    border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; touch-action: manipulation;
+  }
+  button#lang:hover { background: #f0f0f6; }
+
+  @media (max-width: 700px) {
+    .controls { grid-template-columns: 1fr; gap: 4px; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 10px 10px 24px; }
+    h1 { font-size: 17px; }
+    .sub { font-size: 12.5px; }
+    .mapwrap { padding: 4px; }
+    input[type=range] { height: 28px; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1 data-i18n="title"></h1>
+      <button id="lang" type="button" aria-label="Language">RU</button>
+    </div>
+    <p class="sub" id="sub"></p>
+  </header>
+
+  <section class="panel controls">
+    <div class="slider"><label><span data-i18n="lblP"></span><output id="o_p"></output></label>
+      <input id="p0" type="range" min="0.05" max="0.95" step="0.01" value="0.5"></div>
+    <div class="slider"><label><span data-i18n="lblA"></span><output id="o_a"></output></label>
+      <input id="alpha" type="range" min="0.005" max="0.2" step="0.005" value="0.05"></div>
+    <div class="field"><label for="alt" data-i18n="lblAlt"></label>
+      <select id="alt">
+        <option value="right" data-i18n="altR"></option>
+        <option value="left" data-i18n="altL"></option>
+        <option value="two" data-i18n="altT"></option>
+      </select></div>
+  </section>
+
+  <section class="panel mapwrap" id="mapwrap">
+    <canvas id="cv"></canvas>
+    <div class="tip" id="tip"></div>
+  </section>
+
+  <section class="panel info" id="info"></section>
+
+  <section class="panel method">
+    <h3 data-i18n="methT"></h3>
+    <label class="opt"><input type="radio" name="method" value="normal" checked>
+      <span><b data-i18n="mNormal"></b><br><span class="d" data-i18n="mNormalD"></span></span></label>
+    <label class="opt"><input type="radio" name="method" value="exact">
+      <span><b data-i18n="mExact"></b><br><span class="d" data-i18n="mExactD"></span></span></label>
+    <p class="note" data-i18n="note0"></p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- special functions ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const upperN = z => 0.5 * erfc(z / Math.SQRT2);
+  const lowerN = z => 0.5 * erfc(-z / Math.SQRT2);
+  function zq(p) {
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    const pl = 0.02425; let q, r;
+    if (p < pl) { q = Math.sqrt(-2 * Math.log(p));
+      return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+    if (p <= 1 - pl) { q = p - 0.5; r = q * q;
+      return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5]) * q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1); }
+    q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  const LG = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function lgamma(x) {
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+    x -= 1; let a = LG[0]; const t = x + 7.5;
+    for (let i = 1; i < 9; i++) a += LG[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function betacf(a, b, x) {
+    const FP = 1e-300; let c = 1, d = 1 - (a + b) * x / (a + 1);
+    if (Math.abs(d) < FP) d = FP; d = 1 / d; let h = d;
+    for (let m = 1; m <= 2000; m++) {
+      const m2 = 2 * m;
+      let aa = m * (b - m) * x / ((a - 1 + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FP) d = FP;
+      c = 1 + aa / c; if (Math.abs(c) < FP) c = FP;
+      d = 1 / d; h *= d * c;
+      aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + 1 + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FP) d = FP;
+      c = 1 + aa / c; if (Math.abs(c) < FP) c = FP;
+      d = 1 / d; const del = d * c; h *= del;
+      if (Math.abs(del - 1) < 3e-12) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {                 // regularized incomplete beta I_x(a, b)
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  const upperTail = (n, k, p) => k <= 0 ? 1 : k > n ? 0 : ibeta(p, k, n - k + 1);       // P(X >= k)
+  const lowerTail = (n, k, p) => k < 0 ? 0 : k >= n ? 1 : ibeta(1 - p, n - k, k + 1);   // P(X <= k)
+
+  // ---------- i18n ----------
+  const I18N = {
+    en: {
+      title: 'What sample size gives 80% power?',
+      subR: 'One Bernoulli sample: H₀: p = p₀ against H₁: p > p₀ (right-tailed).',
+      subL: 'One Bernoulli sample: H₀: p = p₀ against H₁: p < p₀ (left-tailed). The effect axis shows |pₐ − p₀|.',
+      subT: 'One Bernoulli sample: H₀: p = p₀ against H₁: p ≠ p₀ (two-sided). The effect axis shows pₐ − p₀ > 0.',
+      lblP: 'Base probability p₀', lblA: 'Significance level α', lblAlt: 'Alternative',
+      altR: 'Right-tailed (p > p₀)', altL: 'Left-tailed (p < p₀)', altT: 'Two-sided (p ≠ p₀)',
+      xAxis: 'Sample size n (log scale)', yAxis: 'True effect, pₐ − p₀ (pp)', yAxisL: 'True effect size, |pₐ − p₀| (pp)',
+      power: 'Power', line80: 'Power 80%',
+      tN: 'Sample size', tPa: 'True probability', tE: 'Effect', tPow: 'Power', tPowAlpha: 'Null rejection probability', tPowApprox: 'Approximate null rejection probability',
+      pp: 'pp',
+      hint: 'Hover to read values. Click or tap to pin a point and see its minimal detectable effect and required sample size.',
+      pinned: 'Pinned point', iN: 'Sample size n', iPa: 'True probability pₐ', iE: 'Effect', iPow: 'Power at this point',
+      iMde: 'Minimal detectable effect at this n (80% power)', iNeed: 'First n on this chart reaching 80% power',
+      iSize: 'Actual Type I error at this n', iSizeApprox: 'Approximate null rejection probability at this n', clear: 'Clear point',
+      mde: v => `${v} pp`, mdeNone: 'Not reached in the allowed effect range', mdeImp: 'not reachable (pₐ would leave 0–1)',
+      need: v => `n = ${v}`, needAbove: n => `> ${n}`, needBelow: n => `≤ ${n} (below the chart)`, needNone: 'no effect: never',
+      needWait: '…',
+      methT: 'Calculation method',
+      mNormal: 'Normal approximation',
+      mNormalD: 'Reject H₀ when z = (p̂ − p₀)/√(p₀(1 − p₀)/n) passes the critical value; p̂ is treated as normal under pₐ. Smooth, fast, slightly off for small n or p near 0 or 1.',
+      mExact: 'Exact binomial test',
+      mExactD: 'Reject H₀ when the number of successes X passes the binomial critical value (two-sided: α/2 in each tail). Power is an exact binomial probability. The 80% line is stepped because n and X are discrete.',
+      note0: 'Bottom edge (effect = 0): the rejection probability there is the actual Type I error, so it is not zero. Normal mode approximates this probability and returns α at zero effect; the finite-sample error of the corresponding Z-test can differ. Exact mode computes the binomial rejection probability, which is at most α. Its power can fall locally as n increases, so the first n reaching 80% does not guarantee 80% for every larger n.'
+    },
+    ru: {
+      title: 'Какой объём выборки даёт мощность 80%?',
+      subR: 'Одна бернуллиевская выборка: H₀: p = p₀ против H₁: p > p₀ (правосторонняя).',
+      subL: 'Одна бернуллиевская выборка: H₀: p = p₀ против H₁: p < p₀ (левосторонняя). По оси эффекта отложено |pₐ − p₀|.',
+      subT: 'Одна бернуллиевская выборка: H₀: p = p₀ против H₁: p ≠ p₀ (двусторонняя). По оси эффекта отложено pₐ − p₀ > 0.',
+      lblP: 'Базовая вероятность p₀', lblA: 'Уровень значимости α', lblAlt: 'Альтернатива',
+      altR: 'Правосторонняя (p > p₀)', altL: 'Левосторонняя (p < p₀)', altT: 'Двусторонняя (p ≠ p₀)',
+      xAxis: 'Размер выборки n (логарифмическая шкала)', yAxis: 'Истинный эффект, pₐ − p₀ (п.п.)', yAxisL: 'Истинный эффект, |pₐ − p₀| (п.п.)',
+      power: 'Мощность', line80: 'Мощность 80%',
+      tN: 'Размер выборки', tPa: 'Истинная вероятность', tE: 'Эффект', tPow: 'Мощность', tPowAlpha: 'Вероятность отвержения при H₀', tPowApprox: 'Приближённая вероятность отвержения при H₀',
+      pp: 'п.п.',
+      hint: 'Наведи курсор, чтобы прочитать значения. Щёлкни или коснись, чтобы закрепить точку и увидеть минимальный обнаруживаемый эффект и нужный объём выборки.',
+      pinned: 'Закреплённая точка', iN: 'Размер выборки n', iPa: 'Истинная вероятность pₐ', iE: 'Эффект', iPow: 'Мощность в этой точке',
+      iMde: 'Минимальный обнаруживаемый эффект при этом n (мощность 80%)', iNeed: 'Первое n на карте с мощностью не менее 80%',
+      iSize: 'Фактическая ошибка I рода при этом n', iSizeApprox: 'Приближённая вероятность отвержения при H₀', clear: 'Снять точку',
+      mde: v => `${v} п.п.`, mdeNone: 'Не достигается в допустимом диапазоне эффекта', mdeImp: 'недостижим (pₐ вышла бы за 0–1)',
+      need: v => `n = ${v}`, needAbove: n => `> ${n}`, needBelow: n => `≤ ${n} (левее графика)`, needNone: 'эффекта нет: никогда',
+      needWait: '…',
+      methT: 'Способ расчёта',
+      mNormal: 'Нормальное приближение',
+      mNormalD: 'H₀ отвергается, когда z = (p̂ − p₀)/√(p₀(1 − p₀)/n) проходит критическое значение; p̂ считается нормальной при pₐ. Гладко и быстро, но неточно при малых n и p около 0 или 1.',
+      mExact: 'Точный биномиальный тест',
+      mExactD: 'H₀ отвергается, когда число успехов X проходит биномиальную критическую границу (двусторонний: α/2 в каждом хвосте). Мощность — точная биномиальная вероятность. Линия 80% ступенчатая, потому что n и X дискретны.',
+      note0: 'Нижняя граница карты (эффект = 0): вероятность отвержения там — это фактическая ошибка I рода, поэтому она не равна нулю. Нормальный режим приближает эту вероятность и при нулевом эффекте даёт α; фактическая ошибка Z-теста на конечной выборке может отличаться. Точный режим считает биномиальную вероятность отвержения, не превышающую α. Мощность может локально снижаться с ростом n: первое n с мощностью 80% не гарантирует 80% при каждом большем n.'
+    }
+  };
+  let lang = (navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  const t = k => I18N[lang][k];
+  const fmtN = n => n.toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US');
+
+  // ---------- model ----------
+  const NMIN = 50, NMAX = 10000, EMAX = 0.10, NX = 320, NY = 110, TARGET = 0.8;
+  const LN0 = Math.log(NMIN), LN1 = Math.log(NMAX);
+  const st = { p0: 0.5, a: 0.05, alt: 'right', method: 'normal' };
+  const critCache = new Map();
+
+  function maxEffect() {                     // largest effect that keeps pa inside (0, 1)
+    const room = st.alt === 'left' ? st.p0 - 1e-4 : 1 - st.p0 - 1e-4;
+    return Math.min(EMAX, Math.max(room, 0));
+  }
+  function powNormal(n, pa) {
+    const p0 = st.p0, se0 = Math.sqrt(p0 * (1 - p0) / n), sea = Math.sqrt(pa * (1 - pa) / n);
+    if (st.alt === 'right') return upperN((p0 + zq(1 - st.a) * se0 - pa) / sea);
+    if (st.alt === 'left') return lowerN((p0 - zq(1 - st.a) * se0 - pa) / sea);
+    const zc = zq(1 - st.a / 2);
+    return upperN((p0 + zc * se0 - pa) / sea) + lowerN((p0 - zc * se0 - pa) / sea);
+  }
+  function crit(n) {
+    let c = critCache.get(n);
+    if (c) return c;
+    const a1 = st.alt === 'two' ? st.a / 2 : st.a, p0 = st.p0;
+    let lo = 0, hi = n + 1;                  // smallest k with P(X >= k | p0) <= a1
+    while (lo < hi) { const m = (lo + hi) >> 1; if (upperTail(n, m, p0) <= a1) hi = m; else lo = m + 1; }
+    const kh = lo;
+    lo = -1; hi = n;                         // largest k with P(X <= k | p0) <= a1
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (lowerTail(n, m, p0) <= a1) lo = m; else hi = m - 1; }
+    c = { kh, kl: lo }; critCache.set(n, c); return c;
+  }
+  function powExact(n, pa) {
+    const c = crit(n);
+    if (st.alt === 'right') return upperTail(n, c.kh, pa);
+    if (st.alt === 'left') return lowerTail(n, c.kl, pa);
+    return upperTail(n, c.kh, pa) + lowerTail(n, c.kl, pa);
+  }
+  function powerAt(n, e, method) {
+    const pa = st.alt === 'left' ? st.p0 - e : st.p0 + e;
+    if (!(pa > 0 && pa < 1)) return NaN;
+    return (method || st.method) === 'normal' ? powNormal(n, pa) : powExact(n, pa);
+  }
+  function findE(n) {                        // effect where power crosses TARGET (bisection), or NaN
+    const hi0 = maxEffect();
+    if (hi0 <= 0 || !(powerAt(n, hi0) >= TARGET)) return NaN;
+    let lo = 0, hi = hi0;
+    for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (powerAt(n, m) >= TARGET) hi = m; else lo = m; }
+    return hi;
+  }
+  function neededN(e) {                      // smallest n in [NMIN, NMAX] reaching TARGET for effect e
+    if (!(e > 0)) return { none: true };
+    if (!(powerAt(NMAX, e, 'normal') >= 0)) return { impossible: true };
+    const approxFirst = lvl => {             // smallest n where the normal approximation reaches lvl
+      if (powerAt(NMIN, e, 'normal') >= lvl) return NMIN;
+      if (!(powerAt(NMAX, e, 'normal') >= lvl)) return NMAX + 1;
+      let lo = NMIN, hi = NMAX;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (powerAt(m, e, 'normal') >= lvl) hi = m; else lo = m; }
+      return hi;
+    };
+    if (st.method === 'normal') {
+      const n = approxFirst(TARGET);
+      if (n === NMIN) return { below: true, n: NMIN };
+      if (n > NMAX) return { above: true, n: NMAX };
+      return { n };
+    }
+    if (powerAt(NMIN, e, 'exact') >= TARGET) return { below: true, n: NMIN };
+    for (let n = NMIN + 1; n <= NMAX; n++) if (powerAt(n, e, 'exact') >= TARGET) return { n };
+    return { above: true, n: NMAX };
+  }
+
+  // ---------- viridis ----------
+  const STOPS = ['#440154', '#482878', '#3e4a89', '#31688e', '#26828e', '#1f9e89', '#35b778', '#6ece58', '#b5de2b', '#fde725']
+    .map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  const LUT = Array.from({ length: 256 }, (_, i) => {
+    const x = i / 255 * (STOPS.length - 1), k = Math.min(Math.floor(x), STOPS.length - 2), f = x - k;
+    return STOPS[k].map((v, j) => Math.round(v + (STOPS[k + 1][j] - v) * f));
+  });
+  const colorOf = p => LUT[Math.max(0, Math.min(255, Math.round(p * 255)))];
+
+  // ---------- grid ----------
+  const cv = $('cv'), tip = $('tip'), mapwrap = $('mapwrap');
+  const off = document.createElement('canvas'); off.width = NX; off.height = NY;
+  const octx = off.getContext('2d'), img = octx.createImageData(NX, NY);
+  let e80 = new Float64Array(NX);
+  const colN = i => Math.round(Math.exp(LN0 + (LN1 - LN0) * i / (NX - 1)));
+
+  function buildGrid() {
+    critCache.clear();
+    const emax = maxEffect();
+    for (let i = 0; i < NX; i++) {
+      const n = colN(i);
+      for (let j = 0; j < NY; j++) {
+        const e = EMAX * j / (NY - 1);
+        const v = e > emax + 1e-12 ? NaN : powerAt(n, e);
+        const idx = ((NY - 1 - j) * NX + i) * 4;
+        if (isNaN(v)) { img.data[idx] = 228; img.data[idx + 1] = 228; img.data[idx + 2] = 234; }
+        else { const c = colorOf(v); img.data[idx] = c[0]; img.data[idx + 1] = c[1]; img.data[idx + 2] = c[2]; }
+        img.data[idx + 3] = 255;
+      }
+      e80[i] = findE(n);
+    }
+    octx.putImageData(img, 0, 0);
+  }
+
+  // ---------- geometry ----------
+  const G = { W: 800, H: 480, L: 58, T: 12, pw: 660, ph: 420 };
+  const xOfN = n => G.L + G.pw * (Math.log(n) - LN0) / (LN1 - LN0);
+  const yOfE = e => G.T + G.ph - G.ph * e / EMAX;
+  function size() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.max(280, cv.clientWidth), small = W < 520;
+    const H = Math.round(Math.max(330, Math.min(540, W * 0.62)));
+    G.W = W; G.H = H; G.L = small ? 46 : 58; G.T = 28;
+    G.pw = W - G.L - (small ? 62 : 74); G.ph = H - G.T - 46;
+    cv.style.height = H + 'px';
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    draw();
+  }
+
+  // ---------- state for interaction ----------
+  let pin = null, hov = null, drag = false;
+  const quant = e => Math.max(0, Math.min(EMAX, Math.round(e * 1e4) / 1e4));
+
+  // ---------- drawing ----------
+  const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  function pillText(ctx, text, x, y, W) {
+    ctx.font = `700 12px ${FONT}`;
+    const w = ctx.measureText(text).width + 14;
+    x = Math.min(Math.max(x, G.L + w / 2 + 2), G.L + G.pw - w / 2 - 2);
+    y = Math.min(Math.max(y, G.T + 12), G.T + G.ph - 12);
+    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 10, w, 20, 10) : ctx.rect(x - w / 2, y - 10, w, 20);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1e1e28'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 0.5);
+  }
+
+  function draw() {
+    const dpr = window.devicePixelRatio || 1, ctx = cv.getContext('2d');
+    const { W, H, L, T, pw, ph } = G;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const cw = pw / (NX - 1), ch = ph / (NY - 1);
+
+    // heatmap (row/column centres sit exactly on the grid values; edges clipped)
+    ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(off, L - cw / 2, T - ch / 2, pw + cw, ph + ch);
+
+    // faint grid
+    const xt = xTicks(), yt = yTicks();
+    ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+    xt.forEach(n => { ctx.beginPath(); ctx.moveTo(xOfN(n), T); ctx.lineTo(xOfN(n), T + ph); ctx.stroke(); });
+    yt.forEach(e => { ctx.beginPath(); ctx.moveTo(L, yOfE(e)); ctx.lineTo(L + pw, yOfE(e)); ctx.stroke(); });
+
+    // 80% power line
+    const segs = []; let cur = [];
+    for (let i = 0; i < NX; i++) {
+      if (isNaN(e80[i])) { if (cur.length) segs.push(cur); cur = []; continue; }
+      cur.push([L + pw * i / (NX - 1), yOfE(e80[i]), i]);
+    }
+    if (cur.length) segs.push(cur);
+    const trace = () => { segs.forEach(s => { ctx.beginPath(); s.forEach(([x, y], k) => k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }); };
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 6; trace();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; trace();
+
+    // MDE marker for pinned n
+    if (pin) {
+      const i = Math.round((Math.log(pin.n) - LN0) / (LN1 - LN0) * (NX - 1));
+      const m = findE(pin.n);
+      pin.mde = m;
+      if (!isNaN(m)) {
+        ctx.beginPath(); ctx.arc(xOfN(pin.n), yOfE(m), 6, 0, 7); ctx.fillStyle = '#e03a3a'; ctx.fill();
+        ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // label on the 80% line
+    const all = segs.flat();
+    if (all.length > 10) {
+      const p = all[Math.floor(all.length * 0.62)];
+      pillText(ctx, t('line80'), p[0], p[1] - 20, W);
+    }
+
+    // guides
+    const guide = (pt, solid) => {
+      ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+      ctx.lineWidth = solid ? 1.6 : 1.2; ctx.strokeStyle = solid ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.7)';
+      ctx.setLineDash(solid ? [] : [5, 4]);
+      const x = xOfN(pt.n), y = yOfE(pt.e);
+      ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.moveTo(L, y); ctx.lineTo(L + pw, y); ctx.stroke();
+      ctx.setLineDash([]);
+      if (solid) { ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1e1e28'; ctx.stroke(); }
+      ctx.restore();
+    };
+    if (hov && !drag) guide(hov, false);
+    if (pin) guide(pin, true);
+
+    // frame and axes
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1.5; ctx.strokeRect(L, T, pw, ph);
+    ctx.fillStyle = '#4a4a58'; ctx.font = `12px ${FONT}`; ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'center';
+    xt.forEach(n => { ctx.beginPath(); ctx.moveTo(xOfN(n), T + ph); ctx.lineTo(xOfN(n), T + ph + 4); ctx.stroke(); ctx.fillText(fmtN(n), xOfN(n), T + ph + 18); });
+    ctx.textAlign = 'right';
+    yt.forEach(e => { ctx.beginPath(); ctx.moveTo(L - 4, yOfE(e)); ctx.lineTo(L, yOfE(e)); ctx.stroke(); ctx.fillText(String(Math.round(e * 100)), L - 7, yOfE(e) + 4); });
+    ctx.textAlign = 'center'; ctx.font = `13px ${FONT}`; ctx.fillStyle = '#1e1e28';
+    ctx.fillText(t('xAxis'), L + pw / 2, H - 8);
+    ctx.save(); ctx.translate(13, T + ph / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText(st.alt === 'left' ? t('yAxisL') : t('yAxis'), 0, 0); ctx.restore();
+
+    // colour bar
+    const bx = L + pw + 14, bw = 12;
+    for (let k = 0; k < ph; k++) {
+      const c = colorOf(1 - k / (ph - 1)); ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; ctx.fillRect(bx, T + k, bw, 2);
+    }
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1; ctx.strokeRect(bx, T, bw, ph);
+    ctx.font = `11px ${FONT}`; ctx.textAlign = 'left'; ctx.fillStyle = '#4a4a58';
+    for (let v = 0; v <= 100; v += 20) {
+      const y = T + ph * (1 - v / 100);
+      ctx.beginPath(); ctx.moveTo(bx + bw, y); ctx.lineTo(bx + bw + 3, y); ctx.stroke();
+      ctx.fillText(v + '%', bx + bw + 5, y + 4);
+    }
+    const y80 = T + ph * 0.2;                // marker for the 80% level
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(bx, y80); ctx.lineTo(bx + bw, y80); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#1e1e28'; ctx.strokeRect(bx, y80 - 1.5, bw, 3);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#1e1e28'; ctx.font = `600 11px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(t('power'), bx - 2, T - 10);
+  }
+
+  function xTicks() {
+    if (G.W < 520) return [50, 200, 1000, 10000];           // narrow screens: fixed, non-overlapping set
+    const all = [50, 100, 200, 500, 1000, 2000, 5000, 10000], out = []; let last = -1e9;
+    all.forEach(n => { const x = xOfN(n); if (x - last >= 52) { out.push(n); last = x; } });
+    return out;
+  }
+  function yTicks() {
+    const out = []; const step = G.ph < 300 ? 2 : 1;
+    for (let v = 0; v <= 10; v += step) out.push(v / 100);
+    return out;
+  }
+
+  // ---------- info panel and tooltip ----------
+  let needTimer = 0;
+  function pct(v, d = 1) { return (v * 100).toFixed(d) + '%'; }
+  const signE = e => (st.alt === 'left' ? -e : e);
+  const paOf = e => st.alt === 'left' ? st.p0 - e : st.p0 + e;
+
+  function updateInfo(needResult) {
+    const el = $('info');
+    if (!pin) {
+      el.innerHTML = `<div class="hint">${t('hint')}</div>`;
+      return;
+    }
+    const pw = powerAt(pin.n, pin.e), size0 = powerAt(pin.n, 0);
+    const m = pin.mde;
+    let mdeTxt;
+    if (maxEffect() <= 0) mdeTxt = t('mdeImp');
+    else mdeTxt = isNaN(m) ? t('mdeNone') : t('mde')((m * 100).toFixed(2));
+    let needTxt = t('needWait');
+    if (needResult) {
+      if (needResult.none) needTxt = t('needNone');
+      else if (needResult.impossible) needTxt = t('mdeImp');
+      else if (needResult.below) needTxt = t('needBelow')(fmtN(needResult.n));
+      else if (needResult.above) needTxt = t('needAbove')(fmtN(needResult.n));
+      else needTxt = t('need')(fmtN(needResult.n));
+    }
+    const pa = paOf(pin.e);
+    el.innerHTML =
+      `<div class="row"><span class="k"><b>${t('pinned')}</b></span><span class="v">${t('iN')} = ${fmtN(pin.n)}</span></div>` +
+      `<div class="row"><span class="k">${t('iPa')}</span><span class="v">${pct(pa, 2)}</span></div>` +
+      `<div class="row"><span class="k">${t('iE')}</span><span class="v">${signE(pin.e) >= 0 ? '+' : '−'}${(pin.e * 100).toFixed(2)} ${t('pp')}</span></div>` +
+      `<div class="row"><span class="k">${t('iPow')}</span><span class="v">${isNaN(pw) ? '—' : pct(pw)}</span></div>` +
+      `<div class="row"><span class="k"><span class="dot"></span>${t('iMde')}</span><span class="v">${mdeTxt}</span></div>` +
+      `<div class="row"><span class="k">${t('iNeed')}</span><span class="v">${needTxt}</span></div>` +
+      `<div class="row"><span class="k">${t(st.method === 'normal' ? 'iSizeApprox' : 'iSize')}</span><span class="v">${pct(size0)}</span></div>` +
+      `<button class="small" id="clr" type="button">${t('clear')}</button>`;
+    $('clr').addEventListener('click', () => { pin = null; draw(); updateInfo(); });
+  }
+  function scheduleNeed() {
+    clearTimeout(needTimer);
+    if (!pin) return;
+    const p = pin;
+    needTimer = setTimeout(() => { if (pin === p || (pin && pin.n === p.n && pin.e === p.e)) updateInfo(neededN(pin.e)); }, 90);
+  }
+  function setPin(pt) {
+    pin = { n: pt.n, e: pt.e };
+    draw();                                   // also fills pin.mde
+    updateInfo(null); scheduleNeed();
+  }
+
+  function showTip(pt, cx, cy, touch) {
+    const pa = paOf(pt.e), pw = powerAt(pt.n, pt.e);
+    const zero = pt.e < 0.0005;
+    tip.innerHTML =
+      `<div><span>${t('tN')}</span><b>${fmtN(pt.n)}</b></div>` +
+      `<div><span>${t('tPa')}</span><b>${pct(pa, 2)}</b></div>` +
+      `<div><span>${t('tE')}</span><b>${signE(pt.e) >= 0 ? '+' : '−'}${(pt.e * 100).toFixed(2)} ${t('pp')}</b></div>` +
+      `<div><span>${zero ? t(st.method === 'normal' ? 'tPowApprox' : 'tPowAlpha') : t('tPow')}</span><b class="hl">${isNaN(pw) ? '—' : pct(pw)}</b></div>`;
+    tip.style.display = 'block';
+    const r = mapwrap.getBoundingClientRect();
+    let left = cx - r.left + 14, top = cy - r.top + 14;
+    if (left + tip.offsetWidth > r.width - 4) left = cx - r.left - tip.offsetWidth - 14;
+    if (touch) top = cy - r.top - tip.offsetHeight - 26;
+    left = Math.max(4, left); top = Math.max(4, Math.min(top, r.height - tip.offsetHeight - 4));
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  const hideTip = () => { tip.style.display = 'none'; };
+
+  function toData(ev) {
+    const r = cv.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+    if (px < G.L || px > G.L + G.pw || py < G.T || py > G.T + G.ph) return null;
+    const n = Math.max(NMIN, Math.min(NMAX, Math.round(Math.exp(LN0 + (px - G.L) / G.pw * (LN1 - LN0)))));
+    return { n, e: quant((G.T + G.ph - py) / G.ph * EMAX) };
+  }
+  cv.addEventListener('pointermove', ev => {
+    const pt = toData(ev);
+    if (drag) { if (pt) { setPin(pt); showTip(pt, ev.clientX, ev.clientY, ev.pointerType === 'touch'); } return; }
+    if (ev.pointerType === 'touch') return;
+    if (!pt) { hov = null; hideTip(); draw(); return; }
+    hov = pt; draw(); showTip(pt, ev.clientX, ev.clientY, false);
+  });
+  cv.addEventListener('pointerdown', ev => {
+    const pt = toData(ev); if (!pt) return;
+    drag = true; cv.setPointerCapture(ev.pointerId);
+    setPin(pt); showTip(pt, ev.clientX, ev.clientY, ev.pointerType === 'touch');
+  });
+  const endDrag = ev => { drag = false; if (ev.pointerType === 'touch') setTimeout(hideTip, 1800); };
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  cv.addEventListener('pointerleave', ev => { if (ev.pointerType !== 'touch' && !drag) { hov = null; hideTip(); draw(); } });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && pin) { pin = null; draw(); updateInfo(); } });
+
+  // ---------- controls ----------
+  let rebuildQueued = false;
+  function rebuild() {
+    if (rebuildQueued) return; rebuildQueued = true;
+    requestAnimationFrame(() => {
+      rebuildQueued = false; buildGrid(); draw();
+      if (pin) { updateInfo(null); scheduleNeed(); } else updateInfo();
+    });
+  }
+  function readControls() {
+    st.p0 = +$('p0').value; st.a = +$('alpha').value; st.alt = $('alt').value;
+    st.method = document.querySelector('input[name=method]:checked').value;
+    $('o_p').textContent = (st.p0 * 100).toFixed(0) + '%';
+    $('o_a').textContent = (st.a * 100).toFixed(1) + '%';
+    $('sub').textContent = t(st.alt === 'right' ? 'subR' : st.alt === 'left' ? 'subL' : 'subT');
+  }
+  ['p0', 'alpha', 'alt'].forEach(id => $(id).addEventListener('input', () => { readControls(); rebuild(); }));
+  document.querySelectorAll('input[name=method]').forEach(r => r.addEventListener('change', () => { readControls(); rebuild(); }));
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    $('lang').textContent = lang === 'en' ? 'RU' : 'EN';
+    readControls(); draw();
+    if (pin) { updateInfo(null); scheduleNeed(); } else updateInfo();
+  }
+  $('lang').addEventListener('click', () => { lang = lang === 'en' ? 'ru' : 'en'; applyLang(); });
+
+  let rt = 0;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(size, 80); });
+
+  readControls();
+  buildGrid();
+  applyLang();
+  size();
+})();
+</script>
+</body>
+</html>

@@ -247,6 +247,8 @@ These $\chi^2$ and $F$ tests are exact under the normal model and sensitive to d
 
 ## Power and Sample Size for One Proportion
 
+[Explore power and sample size for one proportion](/visualizations/power-heatmap/). Compare the normal approximation with an exact binomial test and find the first sample size on the chart that reaches 80% power for a selected effect.
+
 Consider the upper-tailed $Z$-test of $H_0:p=p_0$ against $p>p_0$. At a specific $p_a>p_0$, where $0\lt p_0\lt p_a\lt 1$, write
 
 $$
