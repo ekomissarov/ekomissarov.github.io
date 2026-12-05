@@ -32,6 +32,8 @@ Parametric tests rely on a specified parametric family; nonparametric tests do n
 
 ## Errors and Power
 
+[Explore Type I and Type II errors and statistical power](/visualizations/error-power/). Change the sample size, effect, and significance level to compare rejection regions under the null and alternative distributions.
+
 For a fixed test, write
 
 $$

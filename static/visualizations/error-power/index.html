@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Type I &amp; II errors and power</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+  :root {
+    --bg: #fafafc; --ink: #1e1e28; --muted: #5a5a68; --card: #ffffff; --line: #dcdce6;
+    --alpha: #d24646; --beta: #ec8c14; --power: #3caa5a; --h0: #2850c8; --h1: #7a3db8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 14px 16px 28px; }
+  .wrap > * { margin-bottom: 14px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 14px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  h3 { font-size: 15px; margin: 0 0 8px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+
+  .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 22px; align-items: end; }
+  .slider label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .slider output { font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--h0); }
+  .check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .check input { width: 18px; height: 18px; accent-color: var(--h0); }
+
+  .charts { position: relative; }
+  canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .axis { text-align: center; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tip {
+    position: absolute; z-index: 5; max-width: 260px; pointer-events: none; display: none;
+    background: var(--ink); color: #fff; font-size: 13px; line-height: 1.35;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+  .tip b { display: block; font-size: 14px; margin-bottom: 2px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tile { border-radius: 8px; padding: 10px 12px; border: 2px solid; background: var(--card); cursor: default; }
+  .tile .name { font-size: 13px; color: var(--muted); }
+  .tile .num { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .tile .note { font-size: 12px; color: var(--muted); }
+  .t-alpha { border-color: var(--alpha); } .t-alpha .num { color: var(--alpha); }
+  .t-beta  { border-color: var(--beta); }  .t-beta .num  { color: #c46f00; }
+  .t-power { border-color: var(--power); } .t-power .num { color: #2c8a47; }
+  .t-n     { border-color: var(--line); }
+
+  .formulas .katex-display { margin: 8px 0; overflow-x: auto; overflow-y: hidden; }
+  .formulas p, .formulas li { color: var(--muted); font-size: 14px; margin: 6px 0; }
+  .formulas ul { padding-left: 20px; margin: 6px 0 0; }
+  button#lang {
+    font: inherit; font-size: 14px; padding: 6px 12px; min-height: 36px;
+    border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer;
+    touch-action: manipulation;
+  }
+  button#lang:hover { background: #f0f0f6; }
+
+  @media (max-width: 620px) {
+    .wrap { padding: 10px 12px 24px; }
+    h1 { font-size: 17px; }
+    .sub { font-size: 12.5px; }
+    .controls { grid-template-columns: 1fr; gap: 2px; padding: 10px 14px; }
+    .slider label { font-size: 13.5px; }
+    input[type=range] { height: 30px; margin: 0; }
+    .panel { padding: 10px 12px; }
+    .tiles { grid-template-columns: repeat(2, 1fr); }
+    .tile .num { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1 data-i18n="title"></h1>
+      <button id="lang" type="button" aria-label="Language">RU</button>
+    </div>
+    <p class="sub" id="sub"></p>
+  </header>
+
+  <section class="panel controls">
+    <div class="slider"><label><span data-i18n="lblN"></span><output id="o_n"></output></label>
+      <input id="n" type="range" min="0" max="1000" step="1" value="500"></div>
+    <div class="slider"><label><span data-i18n="lblD"></span><output id="o_d"></output></label>
+      <input id="delta" type="range" min="0" max="1.5" step="0.05" value="0.5"></div>
+    <div class="slider"><label><span data-i18n="lblA"></span><output id="o_a"></output></label>
+      <input id="alpha" type="range" min="0.005" max="0.2" step="0.005" value="0.05"></div>
+    <label class="check"><input id="two" type="checkbox"><span data-i18n="lblTwo"></span></label>
+  </section>
+
+  <section class="panel charts" id="charts">
+    <h2 id="h_top"></h2>
+    <canvas id="c1"></canvas>
+    <h2 id="h_bot" style="margin-top:10px"></h2>
+    <canvas id="c2"></canvas>
+    <div class="axis" data-i18n="axis"></div>
+    <div class="tip" id="tip"></div>
+  </section>
+
+  <section class="tiles">
+    <div class="tile t-alpha" data-region="alpha"><div class="name" data-i18n="tA"></div><div class="num" id="v_alpha"></div><div class="note" data-i18n="nA"></div></div>
+    <div class="tile t-beta" data-region="beta"><div class="name" data-i18n="tB"></div><div class="num" id="v_beta"></div><div class="note" data-i18n="nB"></div></div>
+    <div class="tile t-power" data-region="power"><div class="name" data-i18n="tP"></div><div class="num" id="v_power"></div><div class="note" data-i18n="nP"></div></div>
+    <div class="tile t-n"><div class="name" data-i18n="tN"></div><div class="num" id="v_n"></div><div class="note" data-i18n="nN"></div></div>
+  </section>
+
+  <section class="panel formulas">
+    <h3 data-i18n="howT"></h3>
+    <p data-i18n="howP"></p>
+    <div id="f1"></div>
+    <div id="f2"></div>
+    <h3 style="margin-top:12px" data-i18n="tryT"></h3>
+    <ul>
+      <li data-i18n="try1"></li><li data-i18n="try2"></li><li data-i18n="try3"></li><li data-i18n="try4"></li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- normal distribution helpers ----------
+  const pdf = (x, mu, s) => Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+  function erfc(x) {                       // Numerical Recipes erfc, |err| < 1.2e-7
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const Phi = x => 0.5 * erfc(-x / Math.SQRT2);
+  function zq(p) {                         // inverse normal CDF (Acklam)
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    const pl = 0.02425;
+    let q, r;
+    if (p < pl) {
+      q = Math.sqrt(-2 * Math.log(p));
+      return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    }
+    if (p <= 1 - pl) {
+      q = p - 0.5; r = q * q;
+      return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5]) * q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+    }
+    q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+
+  // ---------- i18n ----------
+  const I18N = {
+    en: {
+      title: 'Type I & II errors and statistical power',
+      subOne: 'Two independent normal groups with known, equal variance σ². Right-tailed test: H₀: δ = 0 vs H₁: δ > 0.',
+      subTwo: 'Two independent normal groups with known, equal variance σ². Two-sided test: H₀: δ = 0 vs H₁: δ ≠ 0.',
+      lblN: 'Group size n (each group)', lblD: 'True effect δ (units of σ)', lblA: 'Significance level α',
+      lblTwo: 'Two-sided test',
+      hTop: 'If H₀ is true (no effect)',
+      hBot: d => `If the effect is real: δ = ${d}σ`,
+      axis: 'Estimated difference of means, x̄₁ − x̄₂ (in units of σ). Hover or tap a region for an explanation.',
+      tA: 'Type I error · α', nA: 'false alarm',
+      tB: 'Type II error · β', nB: 'missed effect',
+      tP: 'Power · 1 − β', nP: 'effect detected',
+      tN: 'Total sample · 2n', nN: 'both groups together',
+      power: 'power',
+      tipAlpha: ['Type I error (α)', 'There is no effect, but the test rejects H₀: a false alarm.'],
+      tipTn:    ['Correct decision (1 − α)', 'There is no effect and the test does not reject H₀.'],
+      tipBeta:  ['Type II error (β)', 'The effect exists, but the test does not detect it.'],
+      tipPower: ['Power (1 − β)', 'The effect exists and the test detects it.'],
+      howT: 'How the numbers are computed',
+      howP: 'The estimated difference of means has standard error SE = σ√(2/n). It is centered at 0 under H₀ and at δ under H₁. The critical value c cuts off exactly α of the H₀ curve; power is the share of the H₁ curve beyond it.',
+      tryT: 'What to try',
+      try1: 'Increase n: both curves narrow and c moves toward 0, so power grows while α stays fixed.',
+      try2: 'Increase δ: the lower curve slides right and β shrinks.',
+      try3: 'Decrease α: false alarms become rarer, but c moves right and β grows. That is the trade-off.',
+      try4: 'Switch to two-sided: α is split between the tails, so the same effect is harder to detect.'
+    },
+    ru: {
+      title: 'Ошибки I и II рода и мощность теста',
+      subOne: 'Две независимые нормальные группы с известной одинаковой дисперсией σ². Правосторонний тест: H₀: δ = 0 против H₁: δ > 0.',
+      subTwo: 'Две независимые нормальные группы с известной одинаковой дисперсией σ². Двусторонний тест: H₀: δ = 0 против H₁: δ ≠ 0.',
+      lblN: 'Размер каждой группы n', lblD: 'Истинный эффект δ (в σ)', lblA: 'Уровень значимости α',
+      lblTwo: 'Двусторонний тест',
+      hTop: 'Если H₀ верна (эффекта нет)',
+      hBot: d => `Если эффект существует: δ = ${d}σ`,
+      axis: 'Оценка разности средних, x̄₁ − x̄₂ (в единицах σ). Наведи курсор или коснись области, чтобы увидеть пояснение.',
+      tA: 'Ошибка I рода · α', nA: 'ложная тревога',
+      tB: 'Ошибка II рода · β', nB: 'пропущенный эффект',
+      tP: 'Мощность · 1 − β', nP: 'эффект обнаружен',
+      tN: 'Общий объём · 2n', nN: 'обе группы вместе',
+      power: 'мощность',
+      tipAlpha: ['Ошибка I рода (α)', 'Эффекта нет, но тест отвергает H₀: ложная тревога.'],
+      tipTn:    ['Верное решение (1 − α)', 'Эффекта нет, и тест не отвергает H₀.'],
+      tipBeta:  ['Ошибка II рода (β)', 'Эффект существует, но тест его не обнаруживает.'],
+      tipPower: ['Мощность (1 − β)', 'Эффект существует, и тест его обнаруживает.'],
+      howT: 'Как считаются числа',
+      howP: 'Оценка разности средних имеет стандартную ошибку SE = σ√(2/n). Под H₀ она центрирована в 0, под H₁ в δ. Критическая граница c отсекает ровно α площади кривой H₀; мощность — это доля кривой H₁ за этой границей.',
+      tryT: 'Что попробовать',
+      try1: 'Увеличь n: обе кривые сужаются, c приближается к 0, мощность растёт при том же α.',
+      try2: 'Увеличь δ: нижняя кривая сдвигается вправо, β уменьшается.',
+      try3: 'Уменьши α: ложные тревоги реже, но c уходит вправо и β растёт. В этом компромисс.',
+      try4: 'Включи двусторонний тест: α делится между хвостами, и тот же эффект обнаружить труднее.'
+    }
+  };
+  let lang = (navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  const t = k => I18N[lang][k];
+
+  // ---------- state ----------
+  const N_MIN = 5, N_MAX = 300;
+  const nFrom = v => Math.round(Math.exp(Math.log(N_MIN) + v / 1000 * (Math.log(N_MAX) - Math.log(N_MIN))));
+  const sN = $('n'), sD = $('delta'), sA = $('alpha'), cTwo = $('two');
+  const tgt = { n: 30, d: 0.5, a: 0.05, two: false };
+  const cur = { n: 30, d: 0.5, a: 0.05, two: false };
+  let S = null;            // derived quantities for the current (animated) state
+  let hover = null;        // 'alpha' | 'tn' | 'beta' | 'power' | null
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function readTargets() {
+    tgt.n = nFrom(+sN.value); tgt.d = +sD.value; tgt.a = +sA.value; tgt.two = cTwo.checked;
+    $('o_n').textContent = tgt.n;
+    $('o_d').textContent = tgt.d.toFixed(2) + 'σ';
+    $('o_a').textContent = (tgt.a * 100).toFixed(1) + '%';
+    $('sub').textContent = tgt.two ? t('subTwo') : t('subOne');
+    $('h_bot').textContent = t('hBot')(tgt.d.toFixed(2));
+    $('v_n').textContent = 2 * tgt.n;
+  }
+
+  function compute() {
+    const se = Math.sqrt(2 / cur.n);                       // sigma = 1
+    const zc = cur.two ? zq(1 - cur.a / 2) : zq(1 - cur.a);
+    const c = zc * se;
+    const power = cur.two
+      ? (1 - Phi((c - cur.d) / se)) + Phi((-c - cur.d) / se)
+      : 1 - Phi((c - cur.d) / se);
+    S = { se, c, power, beta: 1 - power, a: cur.a, d: cur.d, two: cur.two };
+  }
+
+  // ---------- drawing ----------
+  const XMIN = -2.5, XMAX = 3.5, PADX = 12, TOP = 26, B1 = 4, B2 = 46;
+  const COL = { alpha: [210, 70, 70], beta: [236, 140, 20], power: [60, 170, 90], tn: [40, 80, 200] };
+  const rgba = (k, a) => `rgba(${COL[k].join(',')},${a})`;
+  const c1 = $('c1'), c2 = $('c2');
+  const dims = { W: 600, hc: 150, h1: 180, h2: 222 };
+
+  function size() {
+    const W = c1.parentElement.clientWidth - 32;           // minus panel padding
+    const w = Math.max(240, W);
+    const hc = Math.max(110, Math.min(190, Math.round(w * 0.28)));
+    dims.W = w; dims.hc = hc; dims.h1 = TOP + hc + B1; dims.h2 = TOP + hc + B2;
+    const dpr = window.devicePixelRatio || 1;
+    for (const [cv, h] of [[c1, dims.h1], [c2, dims.h2]]) {
+      cv.style.height = h + 'px';
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    }
+    draw();
+  }
+
+  function label(ctx, text, x, y, align, color) {
+    ctx.font = '600 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const w = ctx.measureText(text).width;
+    if (align === 'left') x = Math.min(x, dims.W - PADX - w);
+    else if (align === 'right') x = Math.max(x, PADX + w);
+    else x = Math.min(Math.max(x, PADX + w / 2), dims.W - PADX - w / 2);
+    ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineJoin = 'round';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = color; ctx.fillText(text, x, y);
+  }
+
+  function drawPanel(cv, which) {
+    const dpr = window.devicePixelRatio || 1;
+    const W = dims.W, H = which === 'null' ? dims.h1 : dims.h2, B = which === 'null' ? B1 : B2;
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const X = v => PADX + (v - XMIN) / (XMAX - XMIN) * (W - 2 * PADX);
+    const base = H - B, avail = base - TOP;
+    const mu = which === 'null' ? 0 : S.d;
+    const peak = 1 / (S.se * Math.sqrt(2 * Math.PI));
+    const Y = x => base - pdf(x, mu, S.se) / peak * avail;
+    const c = S.c;
+
+    // grid
+    ctx.lineWidth = 1; ctx.strokeStyle = '#ececf2';
+    for (let v = Math.ceil(XMIN); v <= XMAX; v++) {
+      ctx.beginPath(); ctx.moveTo(X(v), 2); ctx.lineTo(X(v), base); ctx.stroke();
+    }
+
+    // regions
+    const rejKey = which === 'null' ? 'alpha' : 'power';
+    const nonKey = which === 'null' ? 'tn' : 'beta';
+    const rej = S.two ? [[-Infinity, -c], [c, Infinity]] : [[c, Infinity]];
+    const non = S.two ? [[-c, c]] : [[-Infinity, c]];
+    const alphaOf = key => {
+      if (hover) return hover === key ? 0.8 : (key === 'tn' ? 0.06 : 0.16);
+      return key === 'tn' ? 0.14 : 0.45;
+    };
+    const fillArea = (a, b, key) => {
+      a = Math.max(a, XMIN); b = Math.min(b, XMAX);
+      if (b <= a) return;
+      const steps = Math.max(2, Math.ceil((b - a) / (XMAX - XMIN) * 320));
+      ctx.beginPath(); ctx.moveTo(X(a), base);
+      for (let i = 0; i <= steps; i++) { const x = a + (b - a) * i / steps; ctx.lineTo(X(x), Y(x)); }
+      ctx.lineTo(X(b), base); ctx.closePath();
+      ctx.fillStyle = rgba(key, alphaOf(key)); ctx.fill();
+    };
+    non.forEach(([a, b]) => fillArea(a, b, nonKey));
+    rej.forEach(([a, b]) => fillArea(a, b, rejKey));
+
+    // curve
+    ctx.beginPath();
+    for (let i = 0; i <= 400; i++) {
+      const x = XMIN + (XMAX - XMIN) * i / 400;
+      if (i === 0) ctx.moveTo(X(x), Y(x)); else ctx.lineTo(X(x), Y(x));
+    }
+    ctx.lineWidth = 2.2; ctx.strokeStyle = which === 'null' ? '#2850c8' : '#7a3db8'; ctx.stroke();
+
+    // baseline, centre marker
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#9696a0';
+    ctx.beginPath(); ctx.moveTo(PADX, base); ctx.lineTo(W - PADX, base); ctx.stroke();
+    ctx.setLineDash([2, 3]); ctx.lineWidth = 1.2; ctx.strokeStyle = which === 'null' ? '#2850c8' : '#7a3db8';
+    ctx.beginPath(); ctx.moveTo(X(mu), base); ctx.lineTo(X(mu), Y(mu)); ctx.stroke();
+
+    // critical lines
+    ctx.setLineDash([6, 4]); ctx.lineWidth = 1.8; ctx.strokeStyle = '#1e1e28';
+    const crit = S.two ? [c, -c] : [c];
+    crit.forEach(v => { ctx.beginPath(); ctx.moveTo(X(v), 4); ctx.lineTo(X(v), base); ctx.stroke(); });
+    ctx.setLineDash([]);
+
+    // region labels
+    const pct = v => (v * 100).toFixed(1) + '%';
+    if (which === 'null') {
+      if (S.two) {
+        label(ctx, `α/2 = ${pct(S.a / 2)}`, X(c) + 6, 16, 'left', '#b53434');
+        label(ctx, `α/2 = ${pct(S.a / 2)}`, X(-c) - 6, 16, 'right', '#b53434');
+      } else {
+        label(ctx, `α = ${pct(S.a)}`, X(c) + 6, 16, 'left', '#b53434');
+      }
+    } else {
+      if (S.two) label(ctx, `β = ${pct(S.beta)}`, X(0), 16, 'center', '#a85d00');
+      else label(ctx, `β = ${pct(S.beta)}`, X(c) - 6, 16, 'right', '#a85d00');
+      label(ctx, `${t('power')} = ${pct(S.power)}`, X(c) + 6, 16, 'left', '#2c8a47');
+    }
+
+    // axis labels (lower panel only)
+    if (which === 'alt') {
+      const step = W < 520 ? 1 : 0.5;
+      ctx.font = '12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+      ctx.fillStyle = '#5a5a68'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.strokeStyle = '#9696a0'; ctx.lineWidth = 1;
+      for (let v = Math.ceil(XMIN / step) * step; v <= XMAX + 1e-9; v += step) {
+        ctx.beginPath(); ctx.moveTo(X(v), base); ctx.lineTo(X(v), base + 4); ctx.stroke();
+        ctx.fillText(Number.isInteger(v) ? String(v) : v.toFixed(1), X(v), base + 17);
+      }
+      label(ctx, `c = ${c.toFixed(2)}`, X(c) - 2, base + 38, 'left', '#1e1e28');
+      if (S.two) label(ctx, '−c', X(-c) + 2, base + 38, 'right', '#1e1e28');
+    }
+  }
+
+  function draw() {
+    if (!S) return;
+    drawPanel(c1, 'null');
+    drawPanel(c2, 'alt');
+    $('v_alpha').textContent = (S.a * 100).toFixed(1) + '%';
+    $('v_beta').textContent = (S.beta * 100).toFixed(1) + '%';
+    $('v_power').textContent = (S.power * 100).toFixed(1) + '%';
+  }
+
+  // ---------- smooth animation ----------
+  let raf = 0;
+  function tick() {
+    let moving = false;
+    for (const k of ['n', 'd', 'a']) {
+      const diff = tgt[k] - cur[k];
+      const tol = 0.002 * Math.max(Math.abs(tgt[k]), 0.01);
+      if (!reduceMotion && Math.abs(diff) > tol) { cur[k] += diff * 0.25; moving = true; }
+      else cur[k] = tgt[k];
+    }
+    cur.two = tgt.two;
+    compute(); draw();
+    raf = moving ? requestAnimationFrame(tick) : 0;
+  }
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+
+  // ---------- hover / tap explanations ----------
+  const tip = $('tip'), charts = $('charts');
+  let tipTimer = 0;
+  function setHover(r) { if (hover !== r) { hover = r; draw(); } }
+  function hideTip() { tip.style.display = 'none'; }
+  function showTip(region, cx, cy, touch) {
+    const key = { alpha: 'tipAlpha', tn: 'tipTn', beta: 'tipBeta', power: 'tipPower' }[region];
+    const val = { alpha: S.a, tn: 1 - S.a, beta: S.beta, power: S.power }[region];
+    const [head, body] = t(key);
+    tip.innerHTML = `<b>${head}: ${(val * 100).toFixed(1)}%</b>${body}`;
+    tip.style.display = 'block';
+    const r = charts.getBoundingClientRect();
+    let left = cx - r.left + 14, top = cy - r.top + 16;
+    if (touch) top = cy - r.top - tip.offsetHeight - 24;
+    left = Math.max(4, Math.min(left, r.width - tip.offsetWidth - 4));
+    top = Math.max(4, Math.min(top, r.height - tip.offsetHeight - 4));
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function bind(cv, which) {
+    const move = e => {
+      if (!S) return;
+      const r = cv.getBoundingClientRect();
+      const px = e.clientX - r.left;
+      const v = XMIN + (px - PADX) / (r.width - 2 * PADX) * (XMAX - XMIN);
+      const inRej = S.two ? Math.abs(v) >= S.c : v >= S.c;
+      const region = which === 'null' ? (inRej ? 'alpha' : 'tn') : (inRej ? 'power' : 'beta');
+      setHover(region); showTip(region, e.clientX, e.clientY, e.pointerType === 'touch');
+    };
+    cv.addEventListener('pointermove', move);
+    cv.addEventListener('pointerdown', e => {
+      move(e);
+      if (e.pointerType === 'touch') {
+        clearTimeout(tipTimer);
+        tipTimer = setTimeout(() => { setHover(null); hideTip(); }, 3500);
+      }
+    });
+    cv.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { setHover(null); hideTip(); } });
+  }
+  bind(c1, 'null'); bind(c2, 'alt');
+
+  document.querySelectorAll('.tile[data-region]').forEach(el => {
+    el.addEventListener('mouseenter', () => setHover(el.dataset.region));
+    el.addEventListener('mouseleave', () => setHover(null));
+  });
+
+  // ---------- wiring ----------
+  [sN, sD, sA, cTwo].forEach(el => el.addEventListener('input', () => { readTargets(); kick(); }));
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    $('h_top').textContent = t('hTop');
+    $('lang').textContent = lang === 'en' ? 'RU' : 'EN';
+    readTargets();
+    draw();
+  }
+  $('lang').addEventListener('click', () => { lang = lang === 'en' ? 'ru' : 'en'; applyLang(); });
+
+  function renderMath() {
+    const items = [
+      ['f1', String.raw`\mathrm{SE}=\sigma\sqrt{\tfrac{2}{n}},\qquad c=z_{1-\alpha}\,\mathrm{SE},\qquad \beta=\Phi\!\Big(\tfrac{c-\delta}{\mathrm{SE}}\Big),\qquad \text{power}=1-\Phi\!\Big(z_{1-\alpha}-\tfrac{\delta}{\mathrm{SE}}\Big)`],
+      ['f2', String.raw`\text{two-sided: } c=z_{1-\alpha/2}\,\mathrm{SE},\qquad \text{power}=1-\Phi\!\Big(z_{1-\alpha/2}-\tfrac{\delta}{\mathrm{SE}}\Big)+\Phi\!\Big(-z_{1-\alpha/2}-\tfrac{\delta}{\mathrm{SE}}\Big)`]
+    ];
+    items.forEach(([id, tex]) => {
+      if (window.katex) katex.render(tex, $(id), { displayMode: true, throwOnError: false });
+      else $(id).textContent = tex;
+    });
+  }
+  window.addEventListener('load', renderMath);
+
+  let rt = 0;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(size, 60); });
+
+  readTargets();
+  Object.assign(cur, tgt);
+  compute();
+  applyLang();
+  size();
+})();
+</script>
+</body>
+</html>
