@@ -111,6 +111,8 @@
     width: 100%;
   }
   .card {
+    min-width: 0;
+    container-type: inline-size;
     aspect-ratio: 1 / 1;
     perspective: 700px;
     cursor: pointer;
@@ -138,6 +140,21 @@
   .back {
     background: repeating-linear-gradient(45deg, var(--back1), var(--back1) 8px, var(--back2) 8px, var(--back2) 16px);
     border: 2px solid var(--accent-dark);
+  }
+  .num {
+    min-width: 2.1em;
+    padding: .15em .3em;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--accent-dark);
+    font-weight: 700;
+    font-size: clamp(.65rem, 3.5vw, 1.3rem);
+    line-height: 1.8;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  @supports (font-size: 1cqw) {
+    .num { font-size: clamp(.5rem, 22cqw, 1.3rem); }
   }
   .face {
     background: var(--face);
@@ -360,7 +377,7 @@
       const el = document.createElement("div");
       el.className = "card";
       el.dataset.idx = idx;
-      el.innerHTML = `<div class="card-inner"><div class="side back"></div><div class="side face">${escapeHtml(c.label)}</div></div>`;
+      el.innerHTML = `<div class="card-inner"><div class="side back"><span class="num">${idx + 1}</span></div><div class="side face">${escapeHtml(c.label)}</div></div>`;
       el.addEventListener("click", () => onCard(idx, el));
       boardEl.appendChild(el);
     });
