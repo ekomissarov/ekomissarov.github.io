@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>p-value for three alternatives</title>
+<style>
+  :root {
+    --bg: #fafafc; --ink: #1e1e28; --muted: #5a5a68; --card: #ffffff; --line: #dcdce6;
+    --blue: #2850c8; --orange: #f08a00; --gray: #6b6b78;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 14px 16px 28px; }
+  .wrap > * { margin-bottom: 14px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; position: sticky; top: 0; z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+  .slider label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .slider output { font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--blue); }
+  #alpha { accent-color: var(--gray); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+  .l-orange { width: 3px; height: 14px; background: var(--orange); }
+  .l-blue { width: 14px; height: 12px; background: rgba(40,80,200,.45); border: 1px solid var(--blue); }
+  .l-gray { width: 16px; height: 0; border-top: 2px dashed var(--gray); vertical-align: 3px !important; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid .panel { margin: 0; }
+  h2 { font-size: 15px; margin: 0; }
+  .alt { font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  canvas { display: block; width: 100%; cursor: ew-resize; touch-action: pan-y;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .info { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .pval { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--blue); }
+  .formula { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
+  .decision { font-size: 14px; font-variant-numeric: tabular-nums; padding: 6px 8px; border-radius: 6px; font-weight: 600; }
+  .decision.rej { background: #e3e9fb; color: #1c3a9e; }
+  .decision.keep { background: #eeeef2; color: #4a4a58; }
+  .mirror { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 16px; }
+  .foot { color: var(--muted); font-size: 14px; }
+
+  button#lang {
+    font: inherit; font-size: 14px; padding: 6px 12px; min-height: 36px;
+    border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; touch-action: manipulation;
+  }
+  button#lang:hover { background: #f0f0f6; }
+
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 10px 12px 24px; }
+    h1 { font-size: 17px; }
+    .sub { font-size: 12.5px; }
+    .controls { grid-template-columns: 1fr; gap: 0; padding: 8px 12px; }
+    .slider label { font-size: 13.5px; }
+    input[type=range] { height: 28px; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1 data-i18n="title"></h1>
+      <button id="lang" type="button" aria-label="Language">RU</button>
+    </div>
+    <p class="sub" data-i18n="sub"></p>
+  </header>
+
+  <section class="panel controls">
+    <div class="slider"><label><span data-i18n="lblZ"></span><output id="o_z"></output></label>
+      <input id="z" type="range" min="-4" max="4" step="0.01" value="1.8"></div>
+    <div class="slider"><label><span data-i18n="lblA"></span><output id="o_a"></output></label>
+      <input id="alpha" type="range" min="0.005" max="0.2" step="0.005" value="0.05"></div>
+  </section>
+
+  <div class="legend">
+    <span><i class="l-orange"></i><span data-i18n="legZ"></span></span>
+    <span><i class="l-blue"></i><span data-i18n="legP"></span></span>
+    <span><i class="l-gray"></i><span data-i18n="legC"></span></span>
+  </div>
+
+  <section class="grid">
+    <div class="panel" data-kind="right">
+      <h2 data-i18n="rightT"></h2><p class="alt">H₁: θ &gt; θ₀</p>
+      <canvas></canvas>
+      <div class="info"><div class="pval"></div><div class="formula"></div><div class="decision"></div><div class="mirror"></div></div>
+    </div>
+    <div class="panel" data-kind="left">
+      <h2 data-i18n="leftT"></h2><p class="alt">H₁: θ &lt; θ₀</p>
+      <canvas></canvas>
+      <div class="info"><div class="pval"></div><div class="formula"></div><div class="decision"></div><div class="mirror"></div></div>
+    </div>
+    <div class="panel" data-kind="two">
+      <h2 data-i18n="twoT"></h2><p class="alt">H₁: θ ≠ θ₀</p>
+      <canvas></canvas>
+      <div class="info"><div class="pval"></div><div class="formula"></div><div class="decision"></div><div class="mirror"></div></div>
+    </div>
+  </section>
+
+  <p class="foot" data-i18n="foot"></p>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- normal distribution helpers ----------
+  const pdf = x => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+  function erfc(x) {                       // Numerical Recipes erfc, |relative err| < 1.2e-7
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const upper = z => 0.5 * erfc(z / Math.SQRT2);        // 1 - Phi(z), accurate in the tail
+  const lower = z => 0.5 * erfc(-z / Math.SQRT2);       // Phi(z)
+  function zq(p) {                         // inverse normal CDF (Acklam)
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    const pl = 0.02425;
+    let q, r;
+    if (p < pl) {
+      q = Math.sqrt(-2 * Math.log(p));
+      return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+    }
+    if (p <= 1 - pl) {
+      q = p - 0.5; r = q * q;
+      return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5]) * q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+    }
+    q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+
+  // ---------- i18n ----------
+  const I18N = {
+    en: {
+      title: 'The p-value under three alternatives',
+      sub: 'One observed statistic, one N(0, 1) distribution under H₀. The p-value depends on which alternative you chose.',
+      lblZ: 'Observed statistic z_obs', lblA: 'Significance level α',
+      legZ: 'observed statistic z_obs (drag it)', legP: 'area = p-value', legC: 'critical values for α',
+      rightT: 'Right-tailed test', leftT: 'Left-tailed test', twoT: 'Two-sided test',
+      mirror: 'thin line: the mirror value',
+      rej: 'H₀ is rejected', keep: 'H₀ is not rejected',
+      foot: 'The blue area is computed under H₀. The direction of the alternative is chosen before looking at the data. Changing α moves only the dashed critical values; the p-value stays the same.'
+    },
+    ru: {
+      title: 'p-value при трёх альтернативах',
+      sub: 'Одна наблюдаемая статистика и одно распределение N(0, 1) при H₀. p-value зависит от выбранной альтернативы.',
+      lblZ: 'Наблюдаемая статистика z_obs', lblA: 'Уровень значимости α',
+      legZ: 'наблюдаемая статистика z_obs (можно перетаскивать)', legP: 'площадь = p-value', legC: 'критические границы для α',
+      rightT: 'Правосторонний тест', leftT: 'Левосторонний тест', twoT: 'Двусторонний тест',
+      mirror: 'тонкая линия: симметричное значение',
+      rej: 'H₀ отвергается', keep: 'H₀ не отвергается',
+      foot: 'Синяя площадь рассчитана при H₀. Направление альтернативы выбирают до анализа данных. При изменении α двигаются только пунктирные критические границы, p-value остаётся прежним.'
+    }
+  };
+  let lang = (navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  const t = k => I18N[lang][k];
+
+  // ---------- state ----------
+  const XMIN = -4, XMAX = 4, PADX = 10, TOP = 36, B = 26, PEAK = 0.42;
+  const st = { z: 1.8, a: 0.05 };
+  const sZ = $('z'), sA = $('alpha');
+  const panels = [...document.querySelectorAll('.panel[data-kind]')].map(el => ({
+    kind: el.dataset.kind, el, cv: el.querySelector('canvas'),
+    pv: el.querySelector('.pval'), fm: el.querySelector('.formula'),
+    dc: el.querySelector('.decision'), mr: el.querySelector('.mirror'), W: 300, H: 180
+  }));
+
+  const f2 = v => (Object.is(v, -0) ? 0 : v).toFixed(2);
+  const fp = p => p < 0.0001 ? '< 0.0001' : p.toFixed(4);
+
+  function pvalue(kind, z) {
+    if (kind === 'right') return upper(z);
+    if (kind === 'left') return lower(z);
+    return erfc(Math.abs(z) / Math.SQRT2);                 // 2 * (1 - Phi(|z|))
+  }
+  function crits(kind, a) {
+    if (kind === 'right') return [zq(1 - a)];
+    if (kind === 'left') return [-zq(1 - a)];
+    const c = zq(1 - a / 2); return [-c, c];
+  }
+
+  // ---------- drawing ----------
+  function size() {
+    const dpr = window.devicePixelRatio || 1;
+    panels.forEach(p => {
+      const W = Math.max(220, p.cv.clientWidth || 300);
+      const H = Math.max(140, Math.min(210, Math.round(W * 0.62)));
+      p.W = W; p.H = H;
+      p.cv.style.height = H + 'px';
+      p.cv.width = Math.round(W * dpr); p.cv.height = Math.round(H * dpr);
+    });
+    draw();
+  }
+
+  function pill(ctx, text, x, y, color, W) {
+    ctx.font = '600 12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    const w = ctx.measureText(text).width + 12;
+    x = Math.min(Math.max(x, PADX + w / 2), W - PADX - w / 2);
+    ctx.fillStyle = color; ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x - w / 2, y - 11, w, 18, 9) : ctx.rect(x - w / 2, y - 11, w, 18);
+    ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(text, x, y + 2);
+  }
+
+  function drawPanel(p) {
+    const dpr = window.devicePixelRatio || 1;
+    const { W, H, kind } = p;
+    const ctx = p.cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const X = v => PADX + (v - XMIN) / (XMAX - XMIN) * (W - 2 * PADX);
+    const base = H - B, avail = base - TOP;
+    const Y = x => base - pdf(x) / PEAK * avail;
+    const z = st.z;
+
+    // grid
+    ctx.lineWidth = 1; ctx.strokeStyle = '#ececf2';
+    for (let v = XMIN; v <= XMAX; v++) { ctx.beginPath(); ctx.moveTo(X(v), TOP - 6); ctx.lineTo(X(v), base); ctx.stroke(); }
+
+    const area = (a, b, style) => {
+      a = Math.max(a, XMIN); b = Math.min(b, XMAX);
+      if (b <= a) return;
+      const steps = Math.max(2, Math.ceil((b - a) / (XMAX - XMIN) * 240));
+      ctx.beginPath(); ctx.moveTo(X(a), base);
+      for (let i = 0; i <= steps; i++) { const x = a + (b - a) * i / steps; ctx.lineTo(X(x), Y(x)); }
+      ctx.lineTo(X(b), base); ctx.closePath(); ctx.fillStyle = style; ctx.fill();
+    };
+    area(XMIN, XMAX, 'rgba(40,80,200,0.07)');                 // whole density, faint
+    const fill = 'rgba(40,80,200,0.5)';                        // p-value region
+    if (kind === 'right') area(z, Infinity, fill);
+    else if (kind === 'left') area(-Infinity, z, fill);
+    else { area(-Infinity, -Math.abs(z), fill); area(Math.abs(z), Infinity, fill); }
+
+    // curve and baseline
+    ctx.beginPath();
+    for (let i = 0; i <= 320; i++) {
+      const x = XMIN + (XMAX - XMIN) * i / 320;
+      if (i === 0) ctx.moveTo(X(x), Y(x)); else ctx.lineTo(X(x), Y(x));
+    }
+    ctx.lineWidth = 2.2; ctx.strokeStyle = '#2850c8'; ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#9696a0';
+    ctx.beginPath(); ctx.moveTo(PADX, base); ctx.lineTo(W - PADX, base); ctx.stroke();
+
+    // critical values (gray dashed) + small labels near the baseline
+    ctx.setLineDash([6, 4]); ctx.lineWidth = 1.6; ctx.strokeStyle = '#6b6b78';
+    const cr = crits(kind, st.a);
+    cr.forEach(c => { ctx.beginPath(); ctx.moveTo(X(c), TOP - 6); ctx.lineTo(X(c), base); ctx.stroke(); });
+    ctx.setLineDash([]);
+    ctx.font = '11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.fillStyle = '#4a4a58'; ctx.textBaseline = 'alphabetic';
+    cr.forEach(c => {
+      const txt = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
+      const w = ctx.measureText(txt).width;
+      let onRight = c >= 0;
+      // flip the label to the other side of the dashed line if it would sit on an orange line
+      const orange = kind === 'two' ? [X(z), X(-z)] : [X(z)];
+      const span = side => side ? [X(c) + 2, X(c) + 6 + w] : [X(c) - 6 - w, X(c) - 2];
+      const hits = side => orange.some(ox => ox >= span(side)[0] - 3 && ox <= span(side)[1] + 3);
+      if (hits(onRight) && !hits(!onRight)) onRight = !onRight;
+      let x = onRight ? X(c) + 4 : X(c) - 4;
+      ctx.textAlign = onRight ? 'left' : 'right';
+      x = onRight ? Math.min(x, W - PADX - w) : Math.max(x, PADX + w);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(txt, x, base - 5);
+      ctx.fillText(txt, x, base - 5);
+    });
+
+    // mirror line for the two-sided test (thin orange)
+    if (kind === 'two') {
+      const mz = -z;
+      ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(240,138,0,.8)';
+      ctx.beginPath(); ctx.moveTo(X(mz), 28); ctx.lineTo(X(mz), base); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X(mz), 26, 4, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    }
+
+    // observed statistic (orange)
+    ctx.lineWidth = 3; ctx.strokeStyle = '#f08a00';
+    ctx.beginPath(); ctx.moveTo(X(z), 26); ctx.lineTo(X(z), base); ctx.stroke();
+    ctx.beginPath(); ctx.arc(X(z), 26, 6.5, 0, 7); ctx.fillStyle = '#f08a00'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    pill(ctx, `z_obs = ${f2(z)}`, X(z), 12, '#c46f00', W);
+
+    // axis ticks
+    ctx.font = '12px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.fillStyle = '#5a5a68'; ctx.textAlign = 'center'; ctx.strokeStyle = '#9696a0'; ctx.lineWidth = 1;
+    for (let v = XMIN; v <= XMAX; v++) {
+      ctx.beginPath(); ctx.moveTo(X(v), base); ctx.lineTo(X(v), base + 4); ctx.stroke();
+      ctx.fillText(String(v).replace('-', '−'), X(v), base + 18);
+    }
+  }
+
+  function updateInfo(p) {
+    const z = st.z, p0 = pvalue(p.kind, z);
+    const zs = f2(z), as = (st.a).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+    p.pv.textContent = 'p = ' + fp(p0);
+    if (p.kind === 'right') p.fm.textContent = `p = 1 − Φ(z_obs) = 1 − Φ(${zs})`;
+    else if (p.kind === 'left') p.fm.textContent = `p = Φ(z_obs) = Φ(${zs})`;
+    else p.fm.textContent = `p = 2·(1 − Φ(|z_obs|)) = 2·(1 − Φ(${f2(Math.abs(z))}))`;
+    const rej = p0 <= st.a;
+    p.dc.className = 'decision ' + (rej ? 'rej' : 'keep');
+    p.dc.textContent = `${fp(p0)} ${rej ? '≤' : '>'} α = ${as} → ${rej ? t('rej') : t('keep')}`;
+    p.mr.textContent = p.kind === 'two' ? `${t('mirror')}: ${f2(-z)}` : '';
+  }
+
+  function draw() { panels.forEach(p => { drawPanel(p); updateInfo(p); }); }
+
+  // ---------- interaction ----------
+  function setZ(v) {
+    v = Math.max(-4, Math.min(4, Math.round(v * 100) / 100));
+    st.z = v; sZ.value = v;
+    $('o_z').textContent = f2(v);
+    draw();
+  }
+  function setA(v) {
+    st.a = v; $('o_a').textContent = (v * 100).toFixed(1) + '%';
+    draw();
+  }
+  sZ.addEventListener('input', () => setZ(+sZ.value));
+  sA.addEventListener('input', () => setA(+sA.value));
+
+  panels.forEach(p => {
+    let drag = false;
+    const toZ = e => {
+      const r = p.cv.getBoundingClientRect();
+      return XMIN + (e.clientX - r.left - PADX) / (r.width - 2 * PADX) * (XMAX - XMIN);
+    };
+    p.cv.addEventListener('pointerdown', e => { drag = true; p.cv.setPointerCapture(e.pointerId); setZ(toZ(e)); });
+    p.cv.addEventListener('pointermove', e => { if (drag) setZ(toZ(e)); });
+    const end = () => { drag = false; };
+    p.cv.addEventListener('pointerup', end);
+    p.cv.addEventListener('pointercancel', end);
+  });
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    $('lang').textContent = lang === 'en' ? 'RU' : 'EN';
+    draw();
+  }
+  $('lang').addEventListener('click', () => { lang = lang === 'en' ? 'ru' : 'en'; applyLang(); });
+
+  let rt = 0;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(size, 60); });
+
+  $('o_z').textContent = f2(st.z);
+  $('o_a').textContent = (st.a * 100).toFixed(1) + '%';
+  applyLang();
+  size();
+})();
+</script>
+</body>
+</html>

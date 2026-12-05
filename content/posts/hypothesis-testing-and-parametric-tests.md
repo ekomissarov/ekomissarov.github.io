@@ -68,6 +68,8 @@ For fixed distributions, moving an upper rejection threshold to the right reduce
 
 ## Rejection Regions and p-values
 
+[Explore p-values under three alternatives](/visualizations/p-value-tests/). Move the observed statistic to compare upper-tailed, lower-tailed, and two-sided p-values under a standard normal null distribution.
+
 A $p$-value is the probability, under $H_0$, of obtaining a value of the chosen statistic at least as extreme as the observed value, as defined by the test. If the distribution under $H_0$ depends on unknown parameters, their effect on calibration must be accounted for.
 
 Suppose the statistic has a continuous cumulative distribution function $G_0$ under $H_0$, and $c_q=G_0^{-1}(q)$ is the quantile defined by **cumulative probability from the left**. If larger values of $T$ correspond to larger values of the parameter being tested:
