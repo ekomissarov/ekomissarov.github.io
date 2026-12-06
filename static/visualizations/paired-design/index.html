@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paired design: why correlation helps</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+  :root {
+    --bg: #fafafc; --ink: #1e1e28; --muted: #5a5a68; --card: #ffffff; --line: #dcdce6;
+    --blue: #2850c8; --purple: #7a3db8; --orange: #f08a00; --up: #2f6fd0; --down: #d9622b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 14px 16px 28px; }
+  .wrap > * { margin-bottom: 14px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 4px 0 0; }
+  .cap { font-size: 12.5px; color: var(--muted); margin: 2px 0 4px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+
+  .controls { display: grid; grid-template-columns: repeat(3, 1fr) auto; gap: 6px 24px; align-items: end;
+    position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+  .slider label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+  .slider output { font-variant-numeric: tabular-nums; font-weight: 600; }
+  input[type=range] { width: 100%; margin: 4px 0 0; accent-color: var(--blue); }
+  button.small, button#lang {
+    font: inherit; font-size: 14px; padding: 6px 12px; min-height: 36px;
+    border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; touch-action: manipulation;
+  }
+  button.small:hover, button#lang:hover { background: #f0f0f6; }
+
+  .grid3 { display: grid; grid-template-columns: .82fr 1.22fr 1fr; gap: 12px; }
+  .grid3 .panel { margin: 0; padding: 10px; }
+  canvas { display: block; width: 100%; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #c3 { cursor: ew-resize; touch-action: pan-y; }
+  .keys { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; color: var(--muted); margin: 0 0 4px; }
+  .keys i { display: inline-block; width: 14px; height: 0; border-top: 3px solid; vertical-align: 3px; margin-right: 5px; }
+  .keys i.box { height: 9px; width: 12px; border: 1px solid #aaa; background: rgba(150,150,170,.18); vertical-align: -1px; }
+  .keys i.dash { border-top-style: dashed; border-top-width: 2px; }
+  .keys i.thin { border-top-width: 1.5px; }
+
+  .grid2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; }
+  .grid2 .panel { margin: 0; }
+  .formulas .katex-display { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
+  .fb { font-size: 16px; margin: 6px 0; text-align: center; }
+  .live { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; margin: 6px 0; }
+  .live div { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  th, td { padding: 5px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  td .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  td.pow { font-weight: 700; }
+  .rowline { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid #f0f0f4;
+    font-size: 14px; font-variant-numeric: tabular-nums; }
+  .rowline:last-of-type { border-bottom: 0; }
+  .rowline .k { color: var(--muted); } .rowline .v { font-weight: 600; text-align: right; }
+  .verdict { margin-top: 8px; padding: 6px 8px; border-radius: 6px; font-weight: 600; font-size: 14px; }
+  .verdict.rej { background: #e3e9fb; color: #1c3a9e; } .verdict.keep { background: #eeeef2; color: #4a4a58; }
+  .note { color: var(--muted); font-size: 13.5px; margin: 8px 0 0; }
+  .msg { font-size: 15px; margin: 0; } .msg b { color: var(--ink); }
+
+  @media (max-width: 980px) { .grid3 { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+  @media (max-width: 620px) {
+    .wrap { padding: 10px 10px 24px; }
+    h1 { font-size: 17px; }
+    .sub { font-size: 12.5px; }
+    .controls { grid-template-columns: 1fr; gap: 0; padding: 8px 12px; }
+    .slider label { font-size: 13.5px; }
+    input[type=range] { height: 26px; margin: 0; }
+    .controls button.small { margin-top: 4px; justify-self: start; }
+    .panel { padding: 10px; }
+    table { font-size: 13px; } th, td { padding: 5px 3px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1 data-i18n="title"></h1>
+      <button id="lang" type="button" aria-label="Language">RU</button>
+    </div>
+    <p class="sub" data-i18n="sub"></p>
+  </header>
+
+  <section class="panel controls">
+    <div class="slider"><label><span data-i18n="lblR"></span><output id="o_r"></output></label>
+      <input id="rho" type="range" min="-0.95" max="0.95" step="0.01" value="0.6"></div>
+    <div class="slider"><label><span data-i18n="lblN"></span><output id="o_n"></output></label>
+      <input id="n" type="range" min="4" max="200" step="1" value="25"></div>
+    <div class="slider"><label><span data-i18n="lblD"></span><output id="o_d"></output></label>
+      <input id="delta" type="range" min="0" max="1.5" step="0.05" value="0.5"></div>
+    <button class="small" id="resample" type="button" data-i18n="newS"></button>
+  </section>
+
+  <section class="grid3">
+    <div class="panel">
+      <h2 data-i18n="p1T"></h2><p class="cap" data-i18n="p1C"></p>
+      <div class="keys">
+        <span><i style="border-color:var(--up)"></i><span data-i18n="kUp"></span></span>
+        <span><i style="border-color:var(--down)"></i><span data-i18n="kDown"></span></span>
+        <span><i class="box"></i><span data-i18n="kBand"></span></span>
+      </div>
+      <canvas id="c1"></canvas>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="p2T"></h2><p class="cap" data-i18n="p2C"></p>
+      <div class="keys">
+        <span><i class="dash" style="border-color:#4a4a58"></i><span data-i18n="kZero"></span></span>
+        <span><i style="border-color:var(--orange)"></i><span data-i18n="kMean"></span></span>
+        <span><i class="thin" style="border-color:#1e1e28"></i><span data-i18n="kTheory"></span></span>
+      </div>
+      <canvas id="c2"></canvas>
+    </div>
+    <div class="panel">
+      <h2 data-i18n="p3T"></h2><p class="cap" data-i18n="p3C"></p>
+      <div class="keys">
+        <span><i style="border-color:var(--blue)"></i><span data-i18n="kPaired"></span></span>
+        <span><i style="border-color:var(--purple)"></i><span data-i18n="kIndep"></span></span>
+      </div>
+      <canvas id="c3"></canvas>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel formulas">
+      <h3 data-i18n="fT"></h3>
+      <p class="cap" data-i18n="fSub"></p>
+      <div id="f0" class="fb"></div>
+      <div id="f1" class="fb"></div>
+      <div class="live" id="live"></div>
+      <table id="tbl"></table>
+      <p class="note" id="cross"></p>
+    </div>
+    <div class="panel" id="sample"></div>
+  </section>
+
+  <section class="panel"><p class="msg" data-i18n="msg"></p></section>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  // ---------- special functions ----------
+  function erfc(x) {
+    const z = Math.abs(x), t = 1 / (1 + 0.5 * z);
+    const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 +
+      t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 +
+      t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? r : 2 - r;
+  }
+  const Phi = x => 0.5 * erfc(-x / Math.SQRT2);
+  const LG = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function lgamma(x) {
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+    x -= 1; let a = LG[0]; const t = x + 7.5;
+    for (let i = 1; i < 9; i++) a += LG[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function betacf(a, b, x) {
+    const FP = 1e-300; let c = 1, d = 1 - (a + b) * x / (a + 1);
+    if (Math.abs(d) < FP) d = FP; d = 1 / d; let h = d;
+    for (let m = 1; m <= 2000; m++) {
+      const m2 = 2 * m;
+      let aa = m * (b - m) * x / ((a - 1 + m2) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FP) d = FP; c = 1 + aa / c; if (Math.abs(c) < FP) c = FP; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + 1 + m2));
+      d = 1 + aa * d; if (Math.abs(d) < FP) d = FP; c = 1 + aa / c; if (Math.abs(c) < FP) c = FP; d = 1 / d;
+      const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-12) break;
+    }
+    return h;
+  }
+  function ibeta(x, a, b) {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+  }
+  const tTwoSided = (t, nu) => ibeta(nu / (nu + t * t), nu / 2, 0.5);        // P(|T| > |t|), central t
+  const tcCache = new Map();
+  function tcrit(nu) {                                                       // two-sided 5% critical value
+    let v = tcCache.get(nu); if (v) return v;
+    let lo = 0, hi = 100;
+    for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (tTwoSided(m, nu) > 0.05) lo = m; else hi = m; }
+    v = (lo + hi) / 2; tcCache.set(nu, v); return v;
+  }
+  // power of the two-sided t-test with noncentrality lam: P(|T| > tc), T ~ noncentral t(nu, lam)
+  // T = (Z + lam) / sqrt(V/nu); integrate over u = sqrt(V) (chi density), Simpson's rule
+  function powerT(lam, nu) {
+    const tc = tcrit(nu), rn = Math.sqrt(nu), N = 600, umax = rn + 10, h = umax / N;
+    const lc = (nu / 2 - 1) * Math.LN2 + lgamma(nu / 2);
+    let sum = 0, norm = 0;
+    for (let i = 1; i <= N; i++) {
+      const u = i * h, w = i === N ? 1 : (i % 2 ? 4 : 2);
+      const g = Math.exp((nu - 1) * Math.log(u) - u * u / 2 - lc), s = tc * u / rn;
+      sum += w * g * ((1 - Phi(s - lam)) + Phi(-s - lam)); norm += w * g;
+    }
+    return sum / norm;
+  }
+
+  // ---------- data ----------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  const NMAX = 200;
+  let zs = [];
+  function genZ(seed) {
+    const rnd = mulberry32(seed), g = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+    zs = Array.from({ length: NMAX }, () => { const a = g(), b = g(); return [a, b]; });
+  }
+  genZ(11);
+
+  // ---------- i18n ----------
+  const I18N = {
+    en: {
+      title: 'Paired design: why correlation helps',
+      sub: 'Every unit is measured before and after. The true mean change is δ. The spread of each single measurement (σ) is fixed: only the correlation ρ inside the pair changes.',
+      lblR: 'Correlation inside the pair, ρ', lblN: 'Number of pairs, n', lblD: 'True mean change, δ (units of σ)', newS: 'New sample',
+      p1T: 'Paired measurements', p1C: 'A line joins the two measurements of one unit.',
+      kUp: 'increase', kDown: 'decrease', kBand: '±2σ of one measurement',
+      p2T: 'Individual differences', p2C: 'D = After − Before, one value per unit (density histogram).',
+      kZero: 'no change', kMean: 'mean change D̄', kTheory: 'theoretical N(δ, 2σ²(1 − ρ))',
+      p3T: 'Correlation and power', p3C: 'Two-sided test, α = 5%. Power is computed theoretically (noncentral t), not simulated.',
+      kPaired: 'paired t-test (n pairs)', kIndep: 'two independent groups (n each)',
+      before: 'Before', after: 'After', yAxis1: 'Measurement (units of σ)', xAxis2: 'D (units of σ)', xAxis3: 'Correlation inside the pair, ρ', yAxis3: 'Power',
+      ci: (a, b) => `95% CI for the mean change: [${a}, ${b}]`,
+      fT: 'Key formula', fSub: 'Equal variances σ² of the two measurements.',
+      liveVar: (s, r, v) => `Var(D) = 2σ²(1 − ρ) = 2·${s}²·(1 − ${r}) = ${v}`,
+      liveSe: (s, r, n, v) => `SE(D̄) = σ·√(2(1 − ρ)/n) = ${s}·√(2·${r}/${n}) = ${v}`,
+      colSe: 'SE of the mean difference', colEff: 'δ / SE', colDf: 'df', colPow: 'Power',
+      rowP: n => `Paired t-test, ${n} pairs`, rowI: n => `Independent groups, ${n} + ${n}`,
+      ratio: (v, r) => `SE ratio, paired / independent = √(1 − ρ) = ${v}${r}`,
+      crossZero: 'At δ = 0, both rejection probabilities are 5% for every correlation. These are Type I errors under the null hypothesis.',
+      cross: 'The paired curve crosses the horizontal line slightly above ρ = 0, not exactly at 0: the paired test has n − 1 degrees of freedom instead of 2n − 2. For negative ρ the paired design is worse than two independent groups.',
+      sT: 'This random sample', sMean: 'Mean change D̄', sCI: '95% CI', sT2: 'Paired t statistic', sP: 'p-value', sSd: 'SD of the differences',
+      rej: 'H₀: δ = 0 is rejected', keep: 'H₀: δ = 0 is not rejected',
+      sNote: pw => `One sample outcome is not the power of the method. With theoretical power ${pw}, about ${Math.round(100 - parseFloat(pw))} of 100 repeated samples would not reject H₀. Press “New sample” several times.`,
+      msg: 'Large differences between units do not prevent estimating the mean change precisely, as long as the changes within units are stable.'
+    },
+    ru: {
+      title: 'Парный дизайн: чем помогает корреляция',
+      sub: 'Каждый объект измерен «до» и «после». Истинное среднее изменение равно δ. Разброс каждого отдельного измерения (σ) фиксирован: меняется только корреляция ρ внутри пары.',
+      lblR: 'Корреляция внутри пары, ρ', lblN: 'Число пар, n', lblD: 'Истинное среднее изменение, δ (в σ)', newS: 'Новая выборка',
+      p1T: 'Соединённые измерения', p1C: 'Линия соединяет два измерения одного объекта.',
+      kUp: 'рост', kDown: 'снижение', kBand: '±2σ одного измерения',
+      p2T: 'Индивидуальные разности', p2C: 'D = После − До, по одному значению на объект (гистограмма плотности).',
+      kZero: 'нет изменения', kMean: 'среднее изменение D̄', kTheory: 'теоретическое N(δ, 2σ²(1 − ρ))',
+      p3T: 'Корреляция и мощность', p3C: 'Двусторонний тест, α = 5%. Мощность рассчитана теоретически (нецентральное t), без симуляции.',
+      kPaired: 'парный t-тест (n пар)', kIndep: 'две независимые группы (по n)',
+      before: 'До', after: 'После', yAxis1: 'Измерение (в единицах σ)', xAxis2: 'D (в единицах σ)', xAxis3: 'Корреляция внутри пары, ρ', yAxis3: 'Мощность',
+      ci: (a, b) => `95% ДИ для среднего изменения: [${a}, ${b}]`,
+      fT: 'Ключевая формула', fSub: 'Одинаковые дисперсии σ² двух измерений.',
+      liveVar: (s, r, v) => `Var(D) = 2σ²(1 − ρ) = 2·${s}²·(1 − ${r}) = ${v}`,
+      liveSe: (s, r, n, v) => `SE(D̄) = σ·√(2(1 − ρ)/n) = ${s}·√(2·${r}/${n}) = ${v}`,
+      colSe: 'SE разности средних', colEff: 'δ / SE', colDf: 'df', colPow: 'Мощность',
+      rowP: n => `Парный t-тест, ${n} пар`, rowI: n => `Независимые группы, ${n} + ${n}`,
+      ratio: (v, r) => `Отношение SE, парный / независимый = √(1 − ρ) = ${v}${r}`,
+      crossZero: 'При δ = 0 вероятность отвержения для обоих тестов равна 5% при любой корреляции. Это ошибки I рода при верной нулевой гипотезе.',
+      cross: 'Парная кривая пересекает горизонталь чуть правее ρ = 0, а не точно в нуле: у парного теста n − 1 степеней свободы вместо 2n − 2. При отрицательной ρ парный дизайн хуже двух независимых групп.',
+      sT: 'Эта случайная выборка', sMean: 'Среднее изменение D̄', sCI: '95% ДИ', sT2: 'Парная t-статистика', sP: 'p-value', sSd: 'СО разностей',
+      rej: 'H₀: δ = 0 отвергается', keep: 'H₀: δ = 0 не отвергается',
+      sNote: pw => `Исход одной выборки — это не мощность метода. При теоретической мощности ${pw} примерно ${Math.round(100 - parseFloat(pw.replace(',', '.')))} из 100 повторных выборок не отвергли бы H₀. Нажми «Новая выборка» несколько раз.`,
+      msg: 'Большой разброс между объектами не мешает точно оценить среднее изменение, если изменения внутри объектов достаточно стабильны.'
+    }
+  };
+  let lang = (navigator.language || 'en').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+  const t = k => I18N[lang][k];
+  const f = (v, d = 2) => { const s = (Object.is(v, -0) ? 0 : v).toFixed(d).replace('-', '−'); return lang === 'ru' ? s.replace('.', ',') : s; };
+  const fp = v => (v * 100).toFixed(1).replace('.', lang === 'ru' ? ',' : '.') + '%';
+  const fpv = p => p < 0.001 ? (lang === 'ru' ? '< 0,001' : '< 0.001') : f(p, 3);
+
+  // ---------- state and calculations ----------
+  const SIGMA = 1;
+  const st = { rho: 0.6, n: 25, d: 0.5 };
+  let cal = null, curveKey = '', curve = null;
+  const RMIN = -0.95, RMAX = 0.95;
+
+  function calc() {
+    const { rho, n, d } = st;
+    const sdD = SIGMA * Math.sqrt(2 * (1 - rho)), se = sdD / Math.sqrt(n);
+    const nuP = n - 1, seI = SIGMA * Math.sqrt(2 / n), nuI = 2 * n - 2;
+    const powP = powerT(d / se, nuP), powI = powerT(d / seI, nuI);
+    // sample (first n pairs of the fixed standard normal draws)
+    const B = [], A = [], D = [];
+    const k = Math.sqrt(1 - rho * rho);
+    for (let i = 0; i < n; i++) {
+      const [z1, z2] = zs[i], b = SIGMA * z1, a = d + SIGMA * (rho * z1 + k * z2);
+      B.push(b); A.push(a); D.push(a - b);
+    }
+    const mean = D.reduce((x, y) => x + y, 0) / n;
+    const sd = Math.sqrt(D.reduce((x, y) => x + (y - mean) ** 2, 0) / (n - 1));
+    const sse = sd / Math.sqrt(n), tstat = mean / sse, tc = tcrit(nuP);
+    const p = tTwoSided(tstat, nuP);
+    cal = { sdD, se, nuP, seI, nuI, powP, powI, B, A, D, mean, sd, tstat, p, ci: [mean - tc * sse, mean + tc * sse] };
+    const key = n + '|' + d;
+    if (key !== curveKey) {                         // curve over rho depends only on n and delta
+      curveKey = key; curve = [];
+      for (let r = RMIN; r <= RMAX + 1e-9; r += 0.01) {
+        const sdr = SIGMA * Math.sqrt(2 * (1 - r));
+        curve.push(powerT(d * Math.sqrt(n) / sdr, nuP));
+      }
+    }
+  }
+
+  // ---------- canvases ----------
+  const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  const cvs = [$('c1'), $('c2'), $('c3')], G = [{}, {}, {}];
+  function sizeAll() {
+    const dpr = window.devicePixelRatio || 1;
+    cvs.forEach((cv, i) => {
+      const W = Math.max(240, cv.clientWidth), H = Math.round(Math.max(260, Math.min(360, W * (i === 1 ? 0.84 : 0.95))));
+      G[i] = { W, H }; cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    });
+  }
+  const setup = i => { const dpr = window.devicePixelRatio || 1, ctx = cvs[i].getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, G[i].W, G[i].H); return ctx; };
+  function pill(ctx, text, x, y, color, W, lo, hi) {
+    ctx.font = `600 12px ${FONT}`; const w = ctx.measureText(text).width + 12;
+    x = Math.min(Math.max(x, lo + w / 2), hi - w / 2);
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 10, w, 18, 9) : ctx.rect(x - w / 2, y - 10, w, 18); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y); ctx.textBaseline = 'alphabetic';
+  }
+
+  // panel 1: paired measurements
+  const Y1 = [-3.7, 5.2];
+  function draw1() {
+    const ctx = setup(0), { W, H } = G[0], L = 40, R = 10, T = 12, B = 34, pw = W - L - R, ph = H - T - B;
+    const Y = v => T + ph * (1 - (v - Y1[0]) / (Y1[1] - Y1[0]));
+    const xB = L + pw * 0.27, xA = L + pw * 0.73, n = st.n;
+    ctx.strokeStyle = '#ececf2'; ctx.lineWidth = 1;
+    for (let v = Math.ceil(Y1[0]); v <= Y1[1]; v++) { ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(L + pw, Y(v)); ctx.stroke(); }
+    // theoretical +-2 sigma bands (identical for every rho)
+    [[xB, 0], [xA, st.d]].forEach(([x, m]) => {
+      ctx.fillStyle = 'rgba(150,150,170,.14)'; ctx.fillRect(x - 28, Y(m + 2 * SIGMA), 56, Y(m - 2 * SIGMA) - Y(m + 2 * SIGMA));
+      ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(120,120,140,.7)'; ctx.lineWidth = 1;
+      ctx.strokeRect(x - 28, Y(m + 2 * SIGMA), 56, Y(m - 2 * SIGMA) - Y(m + 2 * SIGMA)); ctx.setLineDash([]);
+    });
+    // lines and points
+    ctx.lineWidth = 1; ctx.globalAlpha = n > 100 ? 0.28 : n > 50 ? 0.4 : 0.6;
+    cal.B.forEach((b, i) => { const a = cal.A[i]; ctx.strokeStyle = a >= b ? '#2f6fd0' : '#d9622b'; ctx.beginPath(); ctx.moveTo(xB, Y(b)); ctx.lineTo(xA, Y(a)); ctx.stroke(); });
+    ctx.globalAlpha = 1; const r = n > 100 ? 2 : 3;
+    cal.B.forEach((b, i) => { ctx.fillStyle = '#3a3a48'; ctx.beginPath(); ctx.arc(xB, Y(b), r, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(xA, Y(cal.A[i]), r, 0, 7); ctx.fill(); });
+    // sample means and mean change
+    const mB = cal.B.reduce((s, v) => s + v, 0) / n, mA = cal.A.reduce((s, v) => s + v, 0) / n;
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(xB, Y(mB)); ctx.lineTo(xA, Y(mA)); ctx.stroke();
+    ctx.lineWidth = 4; [[xB, mB], [xA, mA]].forEach(([x, m]) => { ctx.beginPath(); ctx.moveTo(x - 20, Y(m)); ctx.lineTo(x + 20, Y(m)); ctx.stroke(); });
+    // frame, axis
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1.5; ctx.strokeRect(L, T, pw, ph);
+    ctx.fillStyle = '#4a4a58'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'right'; ctx.lineWidth = 1;
+    for (let v = Math.ceil(Y1[0]); v <= Y1[1]; v++) { ctx.beginPath(); ctx.moveTo(L - 4, Y(v)); ctx.lineTo(L, Y(v)); ctx.stroke(); ctx.fillText(String(v).replace('-', '−'), L - 7, Y(v) + 4); }
+    ctx.textAlign = 'center'; ctx.font = `600 13px ${FONT}`; ctx.fillStyle = '#1e1e28';
+    ctx.fillText(t('before'), xB, H - 14); ctx.fillText(t('after'), xA, H - 14);
+    ctx.font = `11.5px ${FONT}`; ctx.fillStyle = '#5a5a68'; ctx.save(); ctx.translate(11, T + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(t('yAxis1'), 0, 0); ctx.restore();
+  }
+
+  // panel 2: histogram of D
+  const X2 = [-5, 7], BW = 0.25;
+  function draw2() {
+    const ctx = setup(1), { W, H } = G[1], L = 38, R = 12, T = 22, pw = W - L - R, hb = H - 78, ph = hb - T;
+    const n = st.n;
+    const nb = Math.round((X2[1] - X2[0]) / BW), cnt = new Array(nb).fill(0);
+    cal.D.forEach(v => { const k = Math.floor((v - X2[0]) / BW); if (k >= 0 && k < nb) cnt[k]++; });
+    const peak = 1 / (cal.sdD * Math.sqrt(2 * Math.PI));
+    const YD = Math.ceil(Math.max(1.5, peak * 1.1, Math.max(...cnt) / (n * BW) * 1.1) * 2) / 2;
+    const X = v => L + pw * (v - X2[0]) / (X2[1] - X2[0]), Y = d => hb - ph * d / YD;
+    ctx.strokeStyle = '#ececf2'; ctx.lineWidth = 1;
+    for (let v = X2[0]; v <= X2[1]; v++) { ctx.beginPath(); ctx.moveTo(X(v), T); ctx.lineTo(X(v), hb); ctx.stroke(); }
+    // histogram bars
+    ctx.fillStyle = 'rgba(40,80,200,.32)'; ctx.strokeStyle = 'rgba(40,80,200,.75)'; ctx.lineWidth = 1;
+    cnt.forEach((c, k) => { if (!c) return; const d = c / (n * BW), x0 = X(X2[0] + k * BW), x1 = X(X2[0] + (k + 1) * BW);
+      ctx.fillRect(x0, Y(d), x1 - x0, hb - Y(d)); ctx.strokeRect(x0, Y(d), x1 - x0, hb - Y(d)); });
+    // theoretical density of D
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (let i = 0; i <= 300; i++) {
+      const x = X2[0] + (X2[1] - X2[0]) * i / 300, d = Math.exp(-0.5 * ((x - st.d) / cal.sdD) ** 2) / (cal.sdD * Math.sqrt(2 * Math.PI));
+      if (i) ctx.lineTo(X(x), Y(d)); else ctx.moveTo(X(x), Y(d));
+    }
+    ctx.stroke();
+    // zero line (dashed) runs down through the CI strip
+    const yci = hb + 40;
+    ctx.setLineDash([6, 4]); ctx.strokeStyle = '#4a4a58'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(X(0), T - 4); ctx.lineTo(X(0), yci + 9); ctx.stroke(); ctx.setLineDash([]);
+    // mean change
+    ctx.strokeStyle = '#f08a00'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(X(cal.mean), T - 4); ctx.lineTo(X(cal.mean), hb); ctx.stroke();
+    pill(ctx, 'D̄ = ' + f(cal.mean), X(cal.mean), 10, '#c46f00', W, L, L + pw);
+    // frame, ticks
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(L, hb); ctx.lineTo(L + pw, hb); ctx.moveTo(L, T); ctx.lineTo(L, hb); ctx.stroke();
+    ctx.fillStyle = '#4a4a58'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 1;
+    const step = W < 420 ? 2 : 1;
+    for (let v = X2[0]; v <= X2[1]; v += step) { ctx.beginPath(); ctx.moveTo(X(v), hb); ctx.lineTo(X(v), hb + 4); ctx.stroke(); ctx.fillText(String(v).replace('-', '−'), X(v), hb + 16); }
+    ctx.textAlign = 'right'; [0, YD / 3, 2 * YD / 3, YD].forEach(d => { ctx.beginPath(); ctx.moveTo(L - 4, Y(d)); ctx.lineTo(L, Y(d)); ctx.stroke(); ctx.fillText(f(d, 1), L - 7, Y(d) + 4); });
+    // confidence interval strip
+    const [lo, hi] = cal.ci, x0 = Math.max(L, X(lo)), x1 = Math.min(L + pw, X(hi));
+    ctx.strokeStyle = '#2850c8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, yci); ctx.lineTo(x1, yci); ctx.stroke();
+    ctx.lineWidth = 2; [x0, x1].forEach(x => { ctx.beginPath(); ctx.moveTo(x, yci - 7); ctx.lineTo(x, yci + 7); ctx.stroke(); });
+    ctx.fillStyle = '#f08a00'; ctx.beginPath(); ctx.arc(X(cal.mean), yci, 5, 0, 7); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.font = `12px ${FONT}`; ctx.fillStyle = '#1e1e28'; ctx.textAlign = 'center';
+    ctx.fillText(t('ci')(f(lo), f(hi)), L + pw / 2, H - 6);
+    ctx.fillStyle = '#5a5a68'; ctx.font = `11px ${FONT}`; ctx.textAlign = 'right'; ctx.fillText(t('xAxis2'), L + pw, hb - 4);
+  }
+
+  // panel 3: power versus rho
+  function draw3() {
+    const ctx = setup(2), { W, H } = G[2], L = 44, R = 14, T = 16, B = 44, pw = W - L - R, ph = H - T - B;
+    const X = r => L + pw * (r + 1) / 2, Y = p => T + ph * (1 - p);
+    ctx.strokeStyle = '#ececf2'; ctx.lineWidth = 1;
+    for (let p = 0; p <= 1.001; p += 0.2) { ctx.beginPath(); ctx.moveTo(L, Y(p)); ctx.lineTo(L + pw, Y(p)); ctx.stroke(); }
+    for (let r = -1; r <= 1.001; r += 0.5) { ctx.beginPath(); ctx.moveTo(X(r), T); ctx.lineTo(X(r), T + ph); ctx.stroke(); }
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = '#9a9aa6'; ctx.beginPath(); ctx.moveTo(L, Y(0.8)); ctx.lineTo(L + pw, Y(0.8)); ctx.stroke(); ctx.setLineDash([]);
+    // independent groups: horizontal line
+    ctx.strokeStyle = '#7a3db8'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(L, Y(cal.powI)); ctx.lineTo(L + pw, Y(cal.powI)); ctx.stroke();
+    // paired power curve
+    ctx.strokeStyle = '#2850c8'; ctx.lineWidth = 2.6; ctx.beginPath();
+    curve.forEach((p, i) => { const x = X(RMIN + i * 0.01); if (i) ctx.lineTo(x, Y(p)); else ctx.moveTo(x, Y(p)); }); ctx.stroke();
+    // current point
+    const cur = curve[Math.round((st.rho - RMIN) * 100)], x = X(st.rho), y = Y(cur);
+    ctx.setLineDash([4, 3]); ctx.strokeStyle = 'rgba(30,30,40,.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, T); ctx.lineTo(x, T + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fillStyle = '#2850c8'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    // labels (placed to avoid the curve where possible)
+    const above = y > T + 36;
+    pill(ctx, fp(cur), Math.min(Math.max(x, L + 24), L + pw - 24), above ? y - 18 : y + 20, '#2850c8', W, L, L + pw);
+    const yi = Y(cal.powI), labY = yi < T + ph - 20 ? yi + 15 : yi - 8;
+    ctx.font = `600 12px ${FONT}`; ctx.fillStyle = '#7a3db8'; ctx.textAlign = 'right';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(fp(cal.powI), L + pw - 4, labY); ctx.fillText(fp(cal.powI), L + pw - 4, labY);
+    // frame, ticks
+    ctx.strokeStyle = '#1e1e28'; ctx.lineWidth = 1.5; ctx.strokeRect(L, T, pw, ph);
+    ctx.fillStyle = '#4a4a58'; ctx.font = `12px ${FONT}`; ctx.lineWidth = 1; ctx.textAlign = 'right';
+    for (let p = 0; p <= 1.001; p += 0.2) { ctx.beginPath(); ctx.moveTo(L - 4, Y(p)); ctx.lineTo(L, Y(p)); ctx.stroke(); ctx.fillText(Math.round(p * 100) + '%', L - 7, Y(p) + 4); }
+    ctx.textAlign = 'center';
+    for (let r = -1; r <= 1.001; r += 0.5) { ctx.beginPath(); ctx.moveTo(X(r), T + ph); ctx.lineTo(X(r), T + ph + 4); ctx.stroke(); ctx.fillText(f(r, 1).replace(/^0,0$|^0\.0$/, '0'), X(r), T + ph + 17); }
+    ctx.fillStyle = '#1e1e28'; ctx.font = `12.5px ${FONT}`; ctx.fillText(t('xAxis3'), L + pw / 2, H - 8);
+  }
+
+  // ---------- text blocks ----------
+  function renderText() {
+    const { rho, n, d } = st, c = cal;
+    $('live').innerHTML = `<div>${t('liveVar')(f(SIGMA, 0), f(rho), f(2 * (1 - rho)))}</div>` +
+      `<div>${t('liveSe')(f(SIGMA, 0), f(1 - rho), n, f(c.se, 3))}</div>` +
+      `<div>${t('ratio')(f(Math.sqrt(1 - rho), 2), '')}</div>`;
+    $('tbl').innerHTML = `<thead><tr><th></th><th>${t('colSe')}</th><th>${t('colEff')}</th><th>${t('colDf')}</th><th>${t('colPow')}</th></tr></thead><tbody>` +
+      `<tr><td><span class="sw" style="background:#2850c8"></span>${t('rowP')(n)}</td><td>${f(c.se, 3)}</td><td>${f(d / c.se)}</td><td>${c.nuP}</td><td class="pow">${fp(c.powP)}</td></tr>` +
+      `<tr><td><span class="sw" style="background:#7a3db8"></span>${t('rowI')(n)}</td><td>${f(c.seI, 3)}</td><td>${f(d / c.seI)}</td><td>${c.nuI}</td><td class="pow">${fp(c.powI)}</td></tr></tbody>`;
+    $('cross').textContent = t(d === 0 ? 'crossZero' : 'cross');
+    const rej = c.p <= 0.05;
+    $('sample').innerHTML = `<h3>${t('sT')}</h3>` +
+      `<div class="rowline"><span class="k">${t('sMean')}</span><span class="v">${f(c.mean)}</span></div>` +
+      `<div class="rowline"><span class="k">${t('sSd')}</span><span class="v">${f(c.sd)}</span></div>` +
+      `<div class="rowline"><span class="k">${t('sCI')}</span><span class="v">[${f(c.ci[0])}, ${f(c.ci[1])}]</span></div>` +
+      `<div class="rowline"><span class="k">${t('sT2')} (df = ${c.nuP})</span><span class="v">${f(c.tstat)}</span></div>` +
+      `<div class="rowline"><span class="k">${t('sP')}</span><span class="v">${fpv(c.p)}</span></div>` +
+      `<div class="verdict ${rej ? 'rej' : 'keep'}">${rej ? t('rej') : t('keep')}</div>` +
+      `<p class="note">${t('sNote')(fp(c.powP))}</p>`;
+  }
+  function renderMath() {
+    const items = [
+      ['f0', String.raw`D_i=Y_{\text{after},i}-Y_{\text{before},i}`, 'Dᵢ = Y_after,i − Y_before,i'],
+      ['f1', String.raw`\operatorname{Var}(D_i)=2\sigma^2(1-\rho),\qquad \operatorname{SE}(\bar D)=\sigma\sqrt{\frac{2(1-\rho)}{n}}`, 'Var(Dᵢ) = 2σ²(1 − ρ),   SE(D̄) = σ·√(2(1 − ρ)/n)']
+    ];
+    items.forEach(([id, tex, plain]) => {
+      if (window.katex) katex.render(tex, $(id), { displayMode: true, throwOnError: false }); else $(id).textContent = plain;
+    });
+  }
+
+  // ---------- updating ----------
+  function refresh() {
+    $('o_r').textContent = f(st.rho); $('o_n').textContent = st.n; $('o_d').textContent = f(st.d) + 'σ';
+    calc(); draw1(); draw2(); draw3(); renderText();
+  }
+  $('rho').addEventListener('input', e => { st.rho = Math.round(+e.target.value * 100) / 100; refresh(); });
+  $('n').addEventListener('input', e => { st.n = +e.target.value; refresh(); });
+  $('delta').addEventListener('input', e => { st.d = +e.target.value; refresh(); });
+  $('resample').addEventListener('click', () => { genZ((Math.random() * 2 ** 31) | 0); refresh(); });
+
+  // dragging on the power panel sets rho
+  let down = false;
+  const rhoAt = ev => { const r = cvs[2].getBoundingClientRect(), L = 44, pw = G[2].W - L - 14;
+    return Math.max(RMIN, Math.min(RMAX, Math.round((-1 + 2 * (ev.clientX - r.left - L) / pw) * 100) / 100)); };
+  cvs[2].addEventListener('pointerdown', ev => { down = true; cvs[2].setPointerCapture(ev.pointerId); st.rho = rhoAt(ev); $('rho').value = st.rho; refresh(); });
+  cvs[2].addEventListener('pointermove', ev => { if (!down) return; st.rho = rhoAt(ev); $('rho').value = st.rho; refresh(); });
+  const up = () => { down = false; };
+  cvs[2].addEventListener('pointerup', up); cvs[2].addEventListener('pointercancel', up);
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    $('lang').textContent = lang === 'en' ? 'RU' : 'EN';
+    renderMath(); refresh();
+  }
+  $('lang').addEventListener('click', () => { lang = lang === 'en' ? 'ru' : 'en'; applyLang(); });
+  window.addEventListener('load', renderMath);
+  let rt = 0;
+  window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { sizeAll(); refresh(); }, 80); });
+
+  sizeAll(); applyLang();
+})();
+</script>
+</body>
+</html>

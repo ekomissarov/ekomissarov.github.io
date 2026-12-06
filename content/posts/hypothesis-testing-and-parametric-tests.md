@@ -199,6 +199,8 @@ Noninteger degrees of freedom are valid. Welch's test does not require first est
 
 ### Paired Means
 
+[Explore paired design and correlation](/visualizations/paired-design/). Change the within-pair correlation to compare the variance of differences and the power of a paired test with a design using two independent groups.
+
 Use the differences $D_i=X_i-Y_i$. Pairs are independent and identically distributed across subjects; dependence within a pair is accounted for through $s_D$:
 
 $$
