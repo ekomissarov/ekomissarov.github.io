@@ -247,6 +247,8 @@ $$
 
 These $\chi^2$ and $F$ tests are exact under the normal model and sensitive to departures from it, even in large samples. Failure to reject a normality test does not establish this assumption.
 
+[Explore the robustness of t and chi-square tests](/visualizations/robustness-t-chi-square/). Compare Type I error rates for standardized normal, gamma, and heavy-tailed t samples as the sample size grows.
+
 ## Power and Sample Size for One Proportion
 
 [Explore power and sample size for one proportion](/visualizations/power-heatmap/). Compare the normal approximation with an exact binomial test and find the first sample size on the chart that reaches 80% power for a selected effect.
