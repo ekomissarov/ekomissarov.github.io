@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What Do Goodness-of-Fit Tests Notice? | Eugene Komissarov</title>
+<link rel="stylesheet" href="../bootstrap-shared/style.css"><link rel="stylesheet" href="style.css">
+<script defer src="i18n.js"></script><script defer src="stats.js"></script><script defer src="app.js"></script></head>
+<body><main>
+<label class="language-control"><span id="languageLabel">Language</span><select id="language" aria-label="Language"><option value="en">English</option><option value="ru">Русский</option></select></label>
+<nav><a href="/posts/nonparametric-tests-bootstrap-and-goodness-of-fit/">Review notes</a><a href="/posts/">Blog</a></nav>
+<h1>What Do Goodness-of-Fit Tests Notice?</h1>
+<p>One sample, one reference model, three ways to measure disagreement. Change the departure and follow where the discrepancy appears.</p>
+<p class="formula">H₀: F = N(0, 1). The reference mean and variance are fixed in advance, not estimated from the sample.</p>
+<section class="card controls" aria-label="Experiment settings">
+<label>Departure<select id="departure"><option value="null">No departure</option><option value="shift" selected>Location shift</option><option value="scale">Change in spread</option><option value="tails">Heavy tails</option></select></label>
+<label><span id="amountLabel"></span><select id="amount"></select></label>
+<label>Sample size n<select id="n"><option>20</option><option selected>50</option><option>100</option><option>200</option></select></label>
+<label>Significance level α<select id="alpha"><option value="0.01">0.01</option><option value="0.05" selected>0.05</option><option value="0.1">0.10</option></select></label>
+<label>Null simulations M<select id="M"><option value="4999" selected>4,999</option><option value="19999">19,999</option></select></label>
+<button type="button" id="newSample" class="primary">New sample</button></section>
+<p class="note" id="generator"></p>
+<section class="card"><div class="controls chart-controls"><label>Highlight a statistic<select id="measure"><option value="ks">Kolmogorov–Smirnov</option><option value="cvm">Cramér–von Mises</option><option value="ad">Anderson–Darling</option></select></label></div>
+<div class="legend"><span class="model">Reference CDF F₀(x)</span><span class="empirical">Sample ECDF Fₙ(x)</span><span class="tail">Tail regions: F₀(x) &lt; 0.1 or &gt; 0.9</span></div>
+<div id="cdf"></div><p id="explanation"></p><p class="formula" id="formula"></p><p class="note">Gₙ(u) is the ECDF of the transformed observations uᵢ = F₀(xᵢ).</p></section>
+<section class="card" id="contributionSection"><h2>Where the squared discrepancy accumulates</h2><p>Each bar is the contribution of a probability bin u = F₀(x). Bar totals equal the selected statistic. This is an integral with respect to F₀, not ordinary area between the CDF curves.</p><div id="contributions"></div><p id="tailShare" class="note"></p><p class="note">The vertical scale changes with the selected statistic. Compare the pattern of contributions, not the heights across methods.</p></section>
+<section class="card"><h2>Three tests on the same data</h2><p>Statistics have different scales. Compare each p-value with the same α, rather than comparing D, W², and A² numerically.</p><progress id="progress" max="1" value="0" aria-label="Null simulation progress"></progress><p id="status" class="note" aria-live="polite"></p>
+<div class="tablewrap"><table><thead><tr><th>Test</th><th>Statistic</th><th>Monte Carlo p-value</th><th>MC uncertainty (95%)</th><th>Decision</th></tr></thead><tbody id="results"></tbody></table></div>
+<p class="note">If the Monte Carlo uncertainty interval crosses α, the decision can change with a more precise calibration.</p><p class="note">Reject H₀ when p ≤ α. Failure to reject is not proof that the model is true. Decisions are for each individual test, without a multiple-testing correction.</p></section>
+<section class="card"><h2>How the comparison works</h2><p>Anderson–Darling gives greater relative weight to tail discrepancies. This is not a guarantee that it will detect a particular departure in every sample.</p><p>Under a fully specified continuous H₀, u = F₀(X) is uniform on (0, 1). We simulate M independent uniform samples of the same size n, calculate all three statistics, and use p = (k + 1)/(M + 1), where k is the number of null statistics at least as large as observed.</p><p>The uncertainty column is a Wilson interval for the simulated tail probability, not a confidence interval for the data-generating distribution. P-values have resolution 1/(M + 1). The calibration uses a separate fixed random stream, shared by all three tests and reused for new samples at the same n and M.</p><p>Increasing M refines the p-value calculation. Increasing n adds observations. Repeatedly drawing samples or changing settings is exploratory; a single rejection does not measure power.</p><p class="note">If parameters were fitted from these data, or the reference distribution were discrete, this calibration would have to change.</p>
+<p class="note"><a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.goodness_of_fit.html">Monte Carlo goodness-of-fit calibration</a> · <a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.cramervonmises.html">Cramér–von Mises statistic</a> · <a href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda35e.htm">Anderson–Darling statistic</a></p></section>
+</main></body></html>
