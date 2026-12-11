@@ -19,8 +19,12 @@
     $('length').textContent = r.unavailable === r.done ? I.text('Unavailable') : C.format(r.totalLength / (r.done - r.unavailable));
     $('diagnostics').textContent = I.msg`${r.hits} of ${r.done} procedures covered the true mean. Unavailable intervals: ${r.unavailable} (counted as noncoverage); unbounded intervals: ${r.unbounded}. Average length uses available intervals and is infinite if any is unbounded.`;
     if (!error) $('status').textContent = running ? I.msg`Running ${r.done} / ${r.total} original samples…` : r.done === r.total ? I.msg`Completed ${r.total} independent original samples.` : I.msg`Stopped after ${r.done} original samples.`;
-    C.intervals($('intervals'), rows.slice(0, 100).map(row => ({...row, label: I.msg`Sample ${row.index + 1}`})), r.target, I.text('Parameter scale; dashed line = true population mean'));
-    $('shown').textContent = I.msg`Showing the first ${Math.min(r.done, 100)} intervals; the estimate uses all ${r.done}. Hover or focus a line for its bounds and coverage.`;
+    const displayed = rows.slice(0, 100);
+    const visibleMisses = displayed.filter(row => row.bounds && !row.hit).length;
+    const visibleUnavailable = displayed.filter(row => !row.bounds).length;
+    C.intervals($('intervals'), displayed.map(row => ({...row, label: I.msg`Sample ${row.index + 1}`})), r.target, I.text('Parameter scale; dashed line = true population mean'));
+    $('shown').textContent = I.msg`Displayed: the first ${displayed.length} intervals only. Selected in settings: R = ${r.total}; completed: ${r.done}. Coverage uses all ${r.done} completed procedures.`;
+    $('misses').textContent = I.msg`Intervals missing the true mean (red): ${visibleMisses} on this chart; ${r.done - r.hits - r.unavailable} across the whole experiment so far. Unavailable intervals: ${visibleUnavailable} on this chart; ${r.unavailable} overall, counted as noncoverage.`;
   }
   function stop() {
     if (worker) { worker.terminate(); worker = null; }
@@ -32,7 +36,7 @@
     stop(); rows = []; latest = null; config = null; error = false;
     $('runLabel').textContent = '';
     $('coverage').textContent = $('uncertainty').textContent = $('length').textContent = '—';
-    $('intervals').replaceChildren(); $('diagnostics').textContent = $('shown').textContent = '';
+    $('intervals').replaceChildren(); $('diagnostics').textContent = $('shown').textContent = $('misses').textContent = '';
     $('progress').value = 0;
     $('status').textContent = I.text('Settings changed. Run a new experiment to calculate coverage.');
   }
