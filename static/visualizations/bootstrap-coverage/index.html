@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do Bootstrap Intervals Cover the True Mean? | Eugene Komissarov</title>
+<link rel="stylesheet" href="../bootstrap-shared/style.css">
+<script defer src="../bootstrap-shared/stats.js"></script>
+<script defer src="../bootstrap-shared/charts.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body><main>
+<nav aria-label="Bootstrap experiments"><a href="/posts/bootstrap-distributions-confidence-intervals-and-limitations/">Article</a><a href="/visualizations/bootstrap-resampling/">Resampling</a><a href="/visualizations/bootstrap-intervals/">Intervals</a><a href="/visualizations/bootstrap-coverage/">Coverage</a></nav>
+<h1>Do Bootstrap Intervals Cover the True Mean?</h1>
+
+<p class="muted">Draw independent original samples from a known population. Within each, draw B bootstrap resamples to construct a nominal 95% confidence interval for the population mean.</p>
+<section class="card controls" aria-label="Coverage experiment settings"><label>Population model<select id="population"><option value="normal">Normal(0, 1)</option><option value="exponential" selected>Exponential, rate 1</option><option value="lognormal">Lognormal, log-mean 0, log-SD 1</option></select></label><label>Original sample size n<select id="n"><option value="8">8</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label><label>Bootstrap repetitions B<select id="B"><option value="100">100</option><option value="500" selected>500</option><option value="2000">2,000</option><option value="5000">5,000</option></select></label><label>Interval method<select id="method"><option value="percentile">Percentile</option><option value="basic">Basic</option><option value="student">Bootstrap-t</option></select></label>
+<label>Original samples R<select id="repetitions"><option value="100" selected>100</option><option value="300">300</option><option value="1000">1,000</option></select></label>
+<label>Random seed<select id="seed"><option value="8171">8171</option><option value="29027">29027</option><option value="64013">64013</option></select></label>
+<button id="run" type="button" class="primary">Run experiment</button><button id="stop" type="button" disabled>Stop</button></section>
+<p class="note" id="runLabel"></p><progress id="progress" max="1" value="0" aria-label="Simulation progress"></progress>
+<p class="status" id="status" aria-live="polite"></p>
+<div class="metrics"><span>Estimated coverage<b id="coverage">—</b></span><span>95% Wilson interval for coverage<b id="uncertainty">—</b></span><span>Mean interval length<b id="length">—</b></span></div>
+<p class="note" id="diagnostics"></p>
+<section class="card"><h2>Intervals across original samples</h2><div class="legend"><span class="hit">Covers true mean</span><span class="miss">Misses true mean</span></div><p class="note" id="shown"></p><div id="intervals"></div></section>
+<section class="card"><h2>n, B, and R play different roles</h2><p>n controls the information in each original sample. B controls the Monte Carlo approximation within that sample. R controls the precision of this experiment's coverage estimate. Increasing B cannot replace collecting more original data.</p><p>Keep the seed and n fixed to compare methods or B on the same original datasets. Changing a setting clears the results. Wilson intervals quantify Monte Carlo uncertainty at a fixed R; partially completed runs and repeated checking are exploratory.</p><p class="note">Each resample contains n observations drawn with replacement. Bootstrap-t uses s*/√n. Infinite studentized errors remain in the quantiles. If a studentized error is undefined (0/0), that sample's bootstrap-t procedure is unavailable and counts as noncoverage in the displayed rate; it is never silently removed. Arrowheads indicate unbounded intervals.</p><p class="note">The population models all have finite variance. Lognormal data can have sparse, influential upper tails in small samples. Coverage results depend on the chosen model, n, B, and method.</p></section>
+
+</main></body>
+</html>

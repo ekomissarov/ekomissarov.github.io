@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Ways to Build a Bootstrap Interval | Eugene Komissarov</title>
+<link rel="stylesheet" href="../bootstrap-shared/style.css">
+<script defer src="../bootstrap-shared/stats.js"></script>
+<script defer src="../bootstrap-shared/charts.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body><main>
+<nav aria-label="Bootstrap experiments"><a href="/posts/bootstrap-distributions-confidence-intervals-and-limitations/">Article</a><a href="/visualizations/bootstrap-resampling/">Resampling</a><a href="/visualizations/bootstrap-intervals/">Intervals</a><a href="/visualizations/bootstrap-coverage/">Coverage</a></nav>
+<h1>Three Ways to Build a Bootstrap Interval</h1>
+
+<p class="muted">Compare nominal 95% intervals for a population mean, using the same original sample and the same bootstrap replicates.</p>
+<section class="card controls" aria-label="Interval settings"><label>Population model<select id="population"><option value="normal">Normal(0, 1)</option><option value="exponential" selected>Exponential, rate 1</option><option value="lognormal">Lognormal, log-mean 0, log-SD 1</option></select></label><label>Original sample size n<select id="n"><option value="8">8</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label><label>Bootstrap repetitions B<select id="B"><option value="100">100</option><option value="500" selected>500</option><option value="2000">2,000</option><option value="5000">5,000</option></select></label><label>Interval method<select id="method"><option value="percentile">Percentile</option><option value="basic">Basic</option><option value="student">Bootstrap-t</option></select></label><button id="newSample" type="button">New original sample</button></section>
+<div class="metrics" aria-live="polite"><span>Original mean θ̂<b id="theta"></b></span><span>Original SE = s/√n<b id="se"></b></span><span>Selected interval<b id="chosen"></b></span></div>
+<section class="card"><h2>How the selected method uses the quantiles</h2><div class="formula" id="formulaText"></div></section>
+<div class="twocol">
+<section class="card"><h2>Distribution used for the interval</h2><div id="histogram"></div><p class="note">Switching methods keeps the same resamples. Percentile and basic use the bootstrap means. Bootstrap-t uses their studentized errors.</p></section>
+<section class="card"><h2>Intervals on a common scale</h2><div id="intervals"></div><div class="tablewrap"><table><thead><tr><th>Method</th><th>Lower</th><th>Upper</th><th>Length</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</div>
+<section class="card"><h2>Data and computation</h2><details><summary>Original observations</summary><p id="source"></p></details><p class="note" id="diagnostics"></p><p class="note">Quantiles use linear interpolation between order statistics (type 7). A bootstrap-t standard error is s*/√n within each resample. The original standard error s/√n scales the final interval. These are intervals for the mean, with no inner bootstrap.</p><p>Different endpoints on a single dataset do not establish which method has better coverage. Explore repeated original samples in the <a href="/visualizations/bootstrap-coverage/">coverage experiment</a>.</p></section>
+
+</main></body>
+</html>

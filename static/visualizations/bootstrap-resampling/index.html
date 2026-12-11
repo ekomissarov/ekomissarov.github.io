@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Bootstrap Distribution Takes Shape | Eugene Komissarov</title>
+<link rel="stylesheet" href="../bootstrap-shared/style.css">
+<script defer src="../bootstrap-shared/stats.js"></script>
+<script defer src="../bootstrap-shared/charts.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body><main>
+<nav aria-label="Bootstrap experiments"><a href="/posts/bootstrap-distributions-confidence-intervals-and-limitations/">Article</a><a href="/visualizations/bootstrap-resampling/">Resampling</a><a href="/visualizations/bootstrap-intervals/">Intervals</a><a href="/visualizations/bootstrap-coverage/">Coverage</a></nav>
+<h1>How a Bootstrap Distribution Takes Shape</h1>
+
+<p class="muted">Draw n observations from the original sample with replacement. Each new resample adds one statistic to the distribution on the right.</p>
+<section class="card controls" aria-label="Experiment settings">
+<label>Population model<select id="population"><option value="normal">Normal(0, 1)</option><option value="exponential" selected>Exponential, rate 1</option><option value="lognormal">Lognormal, log-mean 0, log-SD 1</option></select></label><label>Original sample size n<select id="n"><option value="8">8</option><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label>
+<label>Statistic<select id="statistic"><option value="mean">Mean</option><option value="median">Median</option></select></label>
+<button id="newSample" type="button">New original sample</button>
+</section>
+<div class="actions"><button id="one" class="primary" type="button">One resample</button><button id="thousand" type="button">Add 1,000 resamples</button></div>
+<p class="status note" id="status" aria-live="polite"></p>
+<div class="cols">
+<section class="card"><h2>Original sample</h2><p class="note">Each numbered observation has probability 1/n per draw. Hover, tap, or focus a tile to highlight its copies.</p><div class="tiles samplelist" id="source"></div><div class="metrics"><span>Original statistic<b id="sourceStat"></b></span></div></section>
+<section class="card"><h2>Latest resample</h2><p class="note">The same n draws can include an observation several times. Numbers refer to the original indices.</p><div class="tiles samplelist" id="resample"></div><div class="metrics"><span>Resample statistic<b id="replicateStat"></b></span><span>Distinct original indices<b id="distinct"></b></span></div><p class="note">Expected distinct indices per resample: <span id="expected"></span>. This count fluctuates between resamples.</p></section>
+<section class="card"><h2>Bootstrap distribution</h2><div class="metrics"><span>Repetitions B<b id="B"></b></span></div><div id="distribution"></div><p class="note">All replicates use this one original sample. More B refines this conditional distribution.</p></section>
+</div>
+<section class="card"><h2>What changes when n or B changes?</h2><p>Increasing n draws more original observations from the population. Increasing B repeats the resampling of the data already on screen. Changing the statistic keeps the original observations and restarts the bootstrap.</p><p class="note">The population generator supplies demonstration data. The bootstrap uses only the observed values and never samples directly from the population model.</p></section>
+
+</main></body>
+</html>
