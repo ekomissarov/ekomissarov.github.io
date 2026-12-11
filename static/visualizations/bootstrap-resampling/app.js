@@ -1,5 +1,5 @@
 (() => {
-  const S = BootstrapStats, C = BootstrapCharts, $ = id => document.getElementById(id);
+  const I = BootstrapI18n, S = BootstrapStats, C = BootstrapCharts, $ = id => document.getElementById(id);
   let seed = 4619, data = [], draws = [], current = null, rng;
   const limit = 20000;
   function highlight(index) {
@@ -13,8 +13,8 @@
       const index = indices ? indices[i] : i;
       const node = document.createElement('button');
       node.type = 'button'; node.className = 'datum'; node.dataset.source = index;
-      node.title = `Original observation #${index + 1}: ${C.format(value)}`;
-      const small = document.createElement('small'); small.textContent = `#${index + 1}`;
+      node.title = I.msg`Original observation #${index + 1}: ${C.format(value)}`;
+      const small = document.createElement('small'); small.textContent = I.msg`#${index + 1}`;
       node.append(small, document.createTextNode(C.format(value)));
       node.addEventListener('pointerenter', () => highlight(index));
       node.addEventListener('focus', () => highlight(index));
@@ -30,12 +30,12 @@
     if (current) tiles($('resample'), current.values, current.indices);
     $('sourceStat').textContent = C.format(theta);
     $('replicateStat').textContent = current ? C.format(S.statistic(current.values, kind)) : '—';
-    $('B').textContent = draws.length.toLocaleString();
-    $('distinct').textContent = current ? `${new Set(current.indices).size} of ${data.length}` : '—';
+    $('B').textContent = draws.length.toLocaleString(I.locale());
+    $('distinct').textContent = current ? I.msg`${new Set(current.indices).size} of ${data.length}` : '—';
     $('expected').textContent = C.format(data.length * (1 - (1 - 1 / data.length) ** data.length));
-    C.histogram($('distribution'), draws, `Bootstrap ${kind}`, [{ value: theta, label: 'Original', color: 'var(--orange)' }]);
+    C.histogram($('distribution'), draws, I.text('Bootstrap ' + kind), [{ value: theta, label: I.text('Original'), color: 'var(--orange)' }]);
     $('one').disabled = $('thousand').disabled = draws.length >= limit;
-    $('status').textContent = draws.length >= limit ? '20,000 resamples reached. Start a new sample to reset.' : 'Each action adds independent resamples, conditional on the displayed data.';
+    $('status').textContent = draws.length >= limit ? I.text('20,000 resamples reached. Start a new sample to reset.') : I.text('Each action adds independent resamples, conditional on the displayed data.');
   }
   function add(count) {
     const kind = $('statistic').value;
@@ -58,5 +58,6 @@
   $('population').addEventListener('change', () => reset(true));
   $('n').addEventListener('change', () => reset(true));
   $('statistic').addEventListener('change', () => reset(false));
+  window.addEventListener('bootstrap-language-change', render);
   reset(true);
 })();
