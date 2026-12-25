@@ -1,0 +1,112 @@
++++
+title = 'PaperBak and the Hundred-Year Backup'
+date = 2026-12-26T00:00:00+01:00
+draft = false
+description = 'An open-source Rust app for printing small files on paper and recovering them from scans, with error correction and recovery sheets.'
+tags = ['Rust', 'Archiving', 'Error Correction']
+showToc = true
++++
+
+Imagine someone opening a folder of family papers in 2126. There’s a photograph, a handwritten list of names, and a sheet of A4 covered in tiny black squares. The caption says the sheet contains the original image file.
+
+What would it take for that person to get the file back?
+
+That question is why I built [PaperBak](https://github.com/ekomissarov/paperbak). I’m interested in the few small files that would be very hard to replace. A calibration file for an instrument that will outlive its manufacturer. A recovery key for an encrypted archive. A record whose exact contents matter, down to the last byte.
+
+A recovery key is the case I keep coming back to. A family might carefully copy terabytes of photos from one drive to the next for decades and still lose access to everything because a few dozen bytes went missing.
+
+I wanted an extra copy of those bytes that could sit in a folder, disconnected from any account, without anyone remembering to plug it in. PaperBak is the result. It’s an open-source Mac app and command-line tool written in Rust. It turns a file into a printable grid of black and white cells and reconstructs the file from scans.
+
+## Can a sheet of office paper last a hundred years?
+
+Some paper can last much longer. The [Library of Congress describes permanent paper](https://loc.gov/preservation/resources/rt/perm/pp_x4.html) as paper designed to remain usable for several centuries under normal conditions. You can buy paper suitable for everyday office printing that meets a permanence standard. I’d look for that designation on the ream. The fact that a sheet is white, dry and fresh out of a printer tells me very little about how it will age.
+
+Then there’s the ink. A sheet can stay strong enough to handle long after the marks on it have faded. The Library’s [guidance on printing and preservation](https://www.loc.gov/preservation/about/faqs/paper.html) recommends pairing pigment-based inkjet inks with a suitable paper specified by the manufacturer for better image stability.
+
+For PaperBak, even a legible page could be a failed backup. I might still be able to read the heading while a scanner struggles to tell two neighboring cells apart. That makes the smallest marks on the page the ones I care about most.
+
+**A century is the design question.** My experiments so far cover freshly printed sheets. I can measure how much damage the decoder can handle today. I can’t turn that measurement into a lifespan for a particular print.
+
+## How much room should I leave for errors?
+
+At 600 dpi, making each cell just one printer dot wider can change how many pages come out of the printer. Here’s what I measured on full-page calibration scans from my Epson L3210, alongside the capacity of each setting in **Compact** mode with **Medium** error correction.
+
+| Cell width | Archive capacity per A4 data sheet | Most incorrect bytes in any 255-byte block |
+|---|---:|---:|
+| 4 dots | 183,306 bytes | 26 |
+| 5 dots | 117,298 bytes | 7 |
+| 6 dots | 81,395 bytes | 2 |
+
+The last column decided the default. Medium error correction can repair up to 16 incorrect bytes in each 255-byte block. At four dots, the worst block exceeded that budget. At five, the worst block still had room for nine more errors.
+
+Six dots gave the cleanest scan, but the sample image crossed a threshold. At five dots it fit on one sheet. At six it needed two data sheets, which triggered an automatic recovery sheet. One extra dot turned a one-page print job into three pages.
+
+These numbers came from one printer and scanner, and the first calibration run came out at about 92% scale. PaperBak includes a calibration tool so you can measure your own setup. I’d start at 100% scale. The app shows the estimated page count as you change settings, before you spend any ink.
+
+## The page I never printed
+
+I tried the three-sheet version with an image called `julia.png`. I printed only pages 1 and 3, scanned them on the Epson at 600 dpi in grayscale, and ran the decoder on the two scans.
+
+```text
+page 1/3, corrected 28 bytes, page hash OK
+page 3/3, corrected 31 bytes, page hash OK
+Recovered data page 2 from parity
+File restored
+```
+
+I compared the recovered file with the original. All 111,175 bytes matched.
+
+The first two lines of the recovery log describe damage **within** each sheet. Reed–Solomon error correction repaired 28 bytes on one page and 31 on the other. Both totals are higher than 16, which sounds odd until you remember that each page contains many independently protected blocks. The errors were spread across them.
+
+The third line describes a different problem. A whole sheet was missing.
+
+Page 3 held recovery data calculated from both data pages. With page 1 and that recovery data, PaperBak could reconstruct page 2. Any two readable sheets from this set would have worked. You can add more recovery sheets if you expect to lose more pages.
+
+There’s a practical consequence for storage. If you keep all three sheets in the same binder, a torn page is manageable. A flooded binder is another matter. I’d keep an independent digital backup too.
+
+## What if the software disappears?
+
+I can put a sheet in a folder today. I have no idea whether anyone opening that folder in 2126 will have a machine that runs today’s macOS. Even the link to this project may be dead.
+
+That’s why the [PaperBak source code](https://github.com/ekomissarov/paperbak) is available under the MIT License and the v1 format specification and test vectors are available under CC0. You can read the specification in [English](https://github.com/ekomissarov/paperbak/blob/main/FORMAT.en.md) or [Russian](https://github.com/ekomissarov/paperbak/blob/main/FORMAT.md). For a long-lived archive, I’d keep a printed copy of it with the sheets. The test vectors give someone writing a new decoder a way to check their work.
+
+**Compact** mode compresses the file with zstd and encrypts it by default. Anyone recovering an encrypted file needs the passphrase as well as a compatible decoder. If I used Compact to store a recovery key, I’d need a separate plan for passing on that passphrase. Keeping its only copy inside the archive it unlocks would be an easy way to lose everything.
+
+For a short note, I wanted a way to read the sheet with a pencil. That became **Simple** mode. It holds 2,016 file bytes per sheet at the default settings and prints the reading instructions alongside the data.
+
+Here’s the first byte of the [Simple example](https://github.com/ekomissarov/paperbak/blob/main/demo/simple.pdf). A filled square represents a black cell.
+
+```text
+Cell     □   ■   □   ■   □   □   □   □
+Value  128  64  32  16   8   4   2   1
+```
+
+Add the values under the two black cells. You get 64 + 16 = 80, the ASCII code for **P**. The next group gives **A**. Keep going and the first line reads `PAPERBAK SIMPLE`.
+
+I also scanned that sheet and recovered the original 64-byte text file automatically. The pencil is a fallback. It’s also a reminder that anyone holding a Simple sheet can read it. There’s no encryption in this mode.
+
+## Try losing a page yourself
+
+You can repeat the missing-page experiment without a printer. Follow the [macOS build instructions](https://github.com/ekomissarov/paperbak#install-on-macos), then open PaperBak.
+
+1. Choose **Restore** and drop in [demo/parity-test.pdf](https://github.com/ekomissarov/paperbak/blob/main/demo/parity-test.pdf). This example is unencrypted.
+2. Click **×** next to page 2. This removes it from the recovery list and leaves the PDF untouched.
+3. Look for `julia.png` and **111,175 bytes** in the preview. Choose **Compare with original…** and select [demo/julia.png](https://github.com/ekomissarov/paperbak/blob/main/demo/julia.png).
+
+That checks the recovery math. To test the paper, print just pages 1 and 3 on A4 at actual size. Scan each full sheet at 600 dpi in grayscale, keeping all four corner marks visible. Start a fresh recovery using only the two scans and run the comparison again.
+
+## What I’d put in the folder
+
+I’d start with a cover sheet in plain language. Here’s what I’d write for the experiment above.
+
+> **Original image file · PaperBak v1 · Compact · Unencrypted**  
+> Created in 2026. The file is called `julia.png` and contains 111,175 bytes.  
+> There are three sheets. Any two readable sheets will do.  
+> Scan the entire page in grayscale at 600 dpi. Keep all four corner marks.  
+> The format description follows the data sheets.
+
+For a real archive, I’d add why the file matters and what to do with it once it’s recovered. A key needs a reference to the archive it opens. A calibration file needs the instrument model and instructions for loading it. For sensitive material, I’d limit who can access the folder and keep any passphrase separately.
+
+I’d verify the physical copy against the original before filing it, then follow the [Library of Congress storage guidance](https://ask.loc.gov/preservation/faq/445765). I’d use an acid-free, lignin-free folder in a cool, dark place with stable humidity, away from pipes, attics and damp basements. I’d keep another copy elsewhere and periodically repeat the scan while I still had a good original to print from.
+
+There’s one last test I’d like to run. I’d hand the folder to someone who has never used PaperBak, leave the room, and see if they can recover the file. Every question they have to ask me is something I forgot to put in the folder.
