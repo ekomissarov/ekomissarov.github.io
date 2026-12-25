@@ -99,10 +99,10 @@ That checks the recovery math. To test the paper, print just pages 1 and 3 on A4
 
 I’d start with a cover sheet in plain language. Here’s what I’d write for the experiment above.
 
-> **Original image file · PaperBak v1 · Compact · Unencrypted**  
-> Created in 2026. The file is called `julia.png` and contains 111,175 bytes.  
-> There are three sheets. Any two readable sheets will do.  
-> Scan the entire page in grayscale at 600 dpi. Keep all four corner marks.  
+> **Original image file · PaperBak v1 · Compact · Unencrypted**\
+> Created in 2026. The file is called `julia.png` and contains 111,175 bytes.\
+> There are three sheets. Any two readable sheets will do.\
+> Scan the entire page in grayscale at 600 dpi. Keep all four corner marks.\
 > The format description follows the data sheets.
 
 For a real archive, I’d add why the file matters and what to do with it once it’s recovered. A key needs a reference to the archive it opens. A calibration file needs the instrument model and instructions for loading it. For sensitive material, I’d limit who can access the folder and keep any passphrase separately.
