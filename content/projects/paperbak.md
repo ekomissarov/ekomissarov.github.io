@@ -2,7 +2,7 @@
 title = 'PaperBak and the Hundred-Year Backup'
 date = 2026-12-26T00:00:00+01:00
 draft = false
-description = 'An open-source Rust app for printing small files on paper and recovering them from scans, with error correction and recovery sheets.'
+description = 'PaperBak for macOS and Ubuntu: print small files on paper and recover them from scans, with error correction, recovery sheets, and ready-to-install packages.'
 tags = ['Rust', 'Archiving', 'Error Correction']
 showToc = true
 +++
@@ -15,7 +15,9 @@ That question is why I built [PaperBak](https://github.com/ekomissarov/paperbak)
 
 A recovery key is the case I keep coming back to. A family might carefully copy terabytes of photos from one drive to the next for decades and still lose access to everything because a few dozen bytes went missing.
 
-I wanted an extra copy of those bytes that could sit in a folder, disconnected from any account, without anyone remembering to plug it in. PaperBak is the result. It’s an open-source Mac app and command-line tool written in Rust. It turns a file into a printable grid of black and white cells and reconstructs the file from scans.
+I wanted an extra copy of those bytes that could sit in a folder, disconnected from any account, without anyone remembering to plug it in. PaperBak is the result. It’s an open-source desktop app and command-line tool written in Rust for macOS and Ubuntu. It turns a file into a printable grid of black and white cells and reconstructs the file from scans.
+
+I’ve released [PaperBak 0.1.1](https://github.com/ekomissarov/paperbak/releases/tag/v0.1.1) with [ready-to-install packages for macOS and Ubuntu](#download-paperbak-011). Both systems use the same paper format. That matters to me because the person who eventually scans a backup may have a very different computer from the one I used to print it.
 
 ## Can a sheet of office paper last a hundred years?
 
@@ -64,17 +66,23 @@ Page 3 held recovery data calculated from both data pages. With page 1 and that 
 
 There’s a practical consequence for storage. If you keep all three sheets in the same binder, a torn page is manageable. A flooded binder is another matter. I’d keep an independent digital backup too.
 
+## Could I recover it on a different computer?
+
+I took the Epson scans to Ubuntu. Both the AMD64 and ARM64 builds recovered the original files. Then I tried the trip in reverse. I created a three-page archive on each Ubuntu build and gave my Mac just pages 1 and 3 of each one. Both times I got `julia.png` back.
+
+That’s a small test I can run today for a problem I expect to get harder with time. If I replace my computer in ten years, I want to be able to take the same sheets out of the folder and try them on its replacement.
+
 ## What if the software disappears?
 
-I can put a sheet in a folder today. I have no idea whether anyone opening that folder in 2126 will have a machine that runs today’s macOS. Even the link to this project may be dead.
+I can put a sheet in a folder today. I have no idea whether anyone opening that folder in 2126 will have a machine that runs today’s macOS or Ubuntu. Even the link to this project may be dead.
 
-That’s why the [PaperBak source code](https://github.com/ekomissarov/paperbak) is available under the MIT License and the v1 format specification and test vectors are available under CC0. You can read the specification in [English](https://github.com/ekomissarov/paperbak/blob/main/FORMAT.en.md) or [Russian](https://github.com/ekomissarov/paperbak/blob/main/FORMAT.md). For a long-lived archive, I’d keep a printed copy of it with the sheets. The test vectors give someone writing a new decoder a way to check their work.
+That’s why the [PaperBak source code](https://github.com/ekomissarov/paperbak) is available under the MIT License and the v1 format specification and test vectors are available under CC0. You can read the specification in [English](https://github.com/ekomissarov/paperbak/blob/v0.1.1/FORMAT.en.md) or [Russian](https://github.com/ekomissarov/paperbak/blob/v0.1.1/FORMAT.md). For a long-lived archive, I’d keep a printed copy of it with the sheets. The test vectors give someone writing a new decoder a way to check their work.
 
 **Compact** mode compresses the file with zstd and encrypts it by default. Anyone recovering an encrypted file needs the passphrase as well as a compatible decoder. If I used Compact to store a recovery key, I’d need a separate plan for passing on that passphrase. Keeping its only copy inside the archive it unlocks would be an easy way to lose everything.
 
 For a short note, I wanted a way to read the sheet with a pencil. That became **Simple** mode. It holds 2,016 file bytes per sheet at the default settings and prints the reading instructions alongside the data.
 
-Here’s the first byte of the [Simple example](https://github.com/ekomissarov/paperbak/blob/main/demo/simple.pdf). A filled square represents a black cell.
+Here’s the first byte of the [Simple example](https://github.com/ekomissarov/paperbak/blob/v0.1.1/demo/simple.pdf). A filled square represents a black cell.
 
 ```text
 Cell     □   ■   □   ■   □   □   □   □
@@ -85,13 +93,27 @@ Add the values under the two black cells. You get 64 + 16 = 80, the ASCII code f
 
 I also scanned that sheet and recovered the original 64-byte text file automatically. The pencil is a fallback. It’s also a reminder that anyone holding a Simple sheet can read it. There’s no encryption in this mode.
 
+## Download PaperBak 0.1.1
+
+Updating the file chooser let me drop three unmaintained Rust dependencies. The Ubuntu package tests now check that the file chooser can load its D-Bus library. The archive format stays at **v1**. If you printed a backup with 0.1.0, you can keep those sheets.
+
+| System | Download | Checksum |
+|---|---|---|
+| macOS 13 or later · Apple Silicon | [DMG](https://github.com/ekomissarov/paperbak/releases/download/v0.1.1/PaperBak-0.1.1-macOS-arm64.dmg) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.1/PaperBak-0.1.1-macOS-arm64.dmg.sha256) |
+| Ubuntu 24.04 · Intel or AMD | [DEB for amd64](https://github.com/ekomissarov/paperbak/releases/download/v0.1.1/paperbak_0.1.1_amd64.deb) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.1/paperbak_0.1.1_amd64.deb.sha256) |
+| Ubuntu 24.04 · 64-bit ARM | [DEB for arm64](https://github.com/ekomissarov/paperbak/releases/download/v0.1.1/paperbak_0.1.1_arm64.deb) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.1/paperbak_0.1.1_arm64.deb.sha256) |
+
+On **macOS**, [verify the download](https://github.com/ekomissarov/paperbak/blob/v0.1.1/README.md#install-on-macos), open the DMG and drag PaperBak into Applications. The app is signed locally and hasn’t been notarized by Apple, so macOS may block the first launch.
+
+On **Ubuntu**, run `dpkg --print-architecture` to pick the right DEB. Save it alongside its checksum and follow the [Ubuntu installation instructions](https://github.com/ekomissarov/paperbak/blob/v0.1.1/README.md#install-on-ubuntu). The package includes both the desktop app and the command-line tool.
+
 ## Try losing a page yourself
 
-You can repeat the missing-page experiment without a printer. Follow the [macOS build instructions](https://github.com/ekomissarov/paperbak#install-on-macos), then open PaperBak.
+You can repeat the missing-page experiment without a printer. Download the [three-page PDF](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.1/demo/parity-test.pdf) and the [original image](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.1/demo/julia.png), then open PaperBak.
 
-1. Choose **Restore** and drop in [demo/parity-test.pdf](https://github.com/ekomissarov/paperbak/blob/main/demo/parity-test.pdf). This example is unencrypted.
+1. Choose **Restore**, click **Add PDF or scans**, and select `parity-test.pdf`. This example is unencrypted.
 2. Click **×** next to page 2. This removes it from the recovery list and leaves the PDF untouched.
-3. Look for `julia.png` and **111,175 bytes** in the preview. Choose **Compare with original…** and select [demo/julia.png](https://github.com/ekomissarov/paperbak/blob/main/demo/julia.png).
+3. Look for `julia.png` and **111,175 bytes** in the preview. Choose **Compare with original…** and select the `julia.png` you downloaded.
 
 That checks the recovery math. To test the paper, print just pages 1 and 3 on A4 at actual size. Scan each full sheet at 600 dpi in grayscale, keeping all four corner marks visible. Start a fresh recovery using only the two scans and run the comparison again.
 
