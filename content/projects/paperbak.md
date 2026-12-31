@@ -17,7 +17,9 @@ A recovery key is the case I keep coming back to. A family might carefully copy 
 
 I wanted an extra copy of those bytes that could sit in a folder, disconnected from any account, without anyone remembering to plug it in. PaperBak is the result. It’s an open-source desktop app and command-line tool written in Rust for macOS and Ubuntu. It turns a file into a printable grid of black and white cells and reconstructs the file from scans.
 
-I’ve released [PaperBak 0.1.2](https://github.com/ekomissarov/paperbak/releases/tag/v0.1.2) with a desktop interface in ten languages and [installers for macOS and Ubuntu](#download-paperbak-012). The person who opens that folder may use a different computer and speak a different language from the person who printed the sheets.
+For [PaperBak 0.1.3](https://github.com/ekomissarov/paperbak/releases/tag/v0.1.3), I tried taking PaperBak itself out of the picture. Could someone write a decoder from the manual and recover the files without seeing my code? I ran [four blind recovery trials](#four-blind-recovery-trials). All four returned the exact original bytes.
+
+[Download PaperBak 0.1.3 for macOS or Ubuntu](#download-paperbak-013)
 
 ## Can a sheet of office paper last a hundred years?
 
@@ -76,31 +78,52 @@ That’s a small test I can run today for a problem I expect to get harder with 
 
 Suppose I print the photograph on a Mac with PaperBak set to English. Years later, someone opens the folder in São Paulo. They can scan the sheets, open PaperBak on Ubuntu in Brazilian Portuguese and recover the same image. They don’t need to know which language I chose when I printed it.
 
-The desktop app now supports **English, Russian, German, French, Spanish, Brazilian Portuguese, Italian, Polish, Ukrainian and Simplified Chinese**. On first launch, it checks the system language. You can switch languages below **Help** in the sidebar, and PaperBak remembers your choice.
+The desktop app supports **English, Russian, German, French, Spanish, Brazilian Portuguese, Italian, Polish, Ukrainian and Simplified Chinese**. On first launch, it checks the system language. You can switch languages below **Help** in the sidebar, and PaperBak remembers your choice.
 
-The short instructions printed on Simple sheets are still in English and Russian. That matters if the person holding the sheet has to read it by hand. I’d include a copy of the [manual recovery instructions](https://github.com/ekomissarov/paperbak/blob/v0.1.2/README.md#read-a-simple-sheet-by-hand) in a language they read comfortably. The language links at the top of the guide lead to all ten editions.
+The short instructions printed on Simple sheets are still in English and Russian. That matters if the person holding the sheet has to read it by hand. I’d include a copy of the [manual recovery instructions](https://github.com/ekomissarov/paperbak/blob/v0.1.3/README.md#read-a-simple-sheet-by-hand) in a language they read comfortably. The language links at the top of the guide lead to all ten editions.
 
 ## What if the software disappears?
 
 I can put a sheet in a folder today. I have no idea whether anyone opening that folder in 2126 will have a machine that runs today’s macOS or Ubuntu. Even the link to this project may be dead.
 
-That’s why the [PaperBak source code](https://github.com/ekomissarov/paperbak) is available under the MIT License and the [v1 format specification](https://github.com/ekomissarov/paperbak/blob/v0.1.2/FORMAT.en.md) and test vectors are available under CC0. The specification is now available in all ten languages. The eight new translations are machine-assisted, so I’d check any ambiguous technical detail against the English original.
+**PaperBak is designed to outlive PaperBak itself.** I’ve published the [source code](https://github.com/ekomissarov/paperbak) under the MIT License and dedicated the [v1 format specification and test vectors](https://github.com/ekomissarov/paperbak/blob/v0.1.3/FORMAT.en.md) to the public domain under CC0. The test vectors give someone writing a decoder a way to check each step against a known answer.
 
-For a long-lived archive, I’d keep a printed copy of the specification with the sheets. The test vectors give someone writing a new decoder a way to check their work.
+My first check was a [standalone Python decoder](#download-the-independent-python-decoder). It runs without Rust or the PaperBak app. At first it could read the original PDF and both printed headers, yet couldn’t recover the image from the scans. The printed grid drifted just enough between alignment marks for the decoder to sample the wrong cells.
 
-I wanted to know whether a second decoder could read the very same sheets. So I went back to the two Epson scans, this time with an independent Python implementation of the v1 format. It runs without Rust or the PaperBak app.
+Once the decoder started tracking cell boundaries along the rows and columns, it recovered all 111,175 bytes from pages 1 and 3. That gave me a second way to read the sheets. I still wanted to know what I’d left out of the manual.
 
-The first attempt was humbling. Python could read the original PDF and both printed headers, but it couldn’t recover the photograph from the scans. The printed grid drifted just enough between alignment marks for the decoder to sample the wrong cells. Once it started tracking cell boundaries along the rows and columns, I tried again.
+## Four blind recovery trials
 
-**The Python decoder recovered all 111,175 bytes of `julia.png` from pages 1 and 3.** It corrected 44 bytes on the first sheet and 36 on the third. The Rust decoder had corrected 28 and 31. Two ways of reading the same ink produced a file identical to the original, byte for byte.
+I started four fresh conversations with Claude. In each one I supplied the first edition of the English recovery manual and page images with neutral filenames. For the encrypted archive, I also supplied the passphrase. I asked Claude to write and run a decoder from scratch. It could use general-purpose libraries. I withheld the PaperBak code, the original files, their expected hashes and the earlier solutions.
 
-That experiment changed what I’d keep alongside a long-term backup. The decoder fits in one Python file, so I’d save a copy of the script and its setup instructions with my digital records. Even if the libraries change, someone working from the printed specification will have a second implementation to consult.
+I then ran each submitted decoder offline in a sandbox on my Mac, with no access to the project or the originals. Outside the sandbox I compared each recovered filename and every byte with the original.
+
+| Trial | What I handed over | What came back |
+|---|---|---|
+| A · Missing sheet | The Epson scans of pages 1 and 3 from the compressed archive | The decoder rebuilt page 2 from the recovery sheet, decompressed the file and returned all 111,175 bytes of `julia.png`. |
+| B · Simple text | One printed sheet with 1 mm cells, scanned on the Epson | All 64 bytes of `пример.txt`, including the final newline. The Cyrillic filename survived too. |
+| C · Encrypted file | A digital image of one compressed, encrypted sheet and its passphrase | All 16,531 bytes of a binary file. When I changed one character in the passphrase, authentication failed and the decoder wrote only a log. |
+| D · Dense print | A single Epson scan of the same image as A, printed with five-dot cells and no compression | The decoder corrected 1,079 bytes across the sheet and returned an identical `julia.png`. |
+
+The most useful result came from a failed attempt in D. With the best alignment based on printed markers alone, **523 of 526 blocks were unreadable**. Following the edges of the cells vertically let the decoder recover the file with 2,856 corrections. Following them horizontally as well brought that down to 1,079. The worst block needed seven corrections, within the limit of 16.
+
+The clean digital image in C exposed a different problem. Several brightness thresholds looked equally good by the rule I’d written. Choosing the first left all 365 blocks unreadable. Choosing the middle of the widest stretch of tied values let the decoder read every block without a single correction. That’s exactly the sort of detail I’d hate to leave someone puzzling over in 2126.
+
+These trials used one AI system, three distinct files and one printer/scanner. I could verify the returned code and its output, but I can’t rule out prior exposure to the public project during training. The encrypted page never went through a printer. The [full experiment report](https://github.com/ekomissarov/paperbak/blob/v0.1.3/RECOVERY-EXPERIMENTS.md) includes the file hashes, cross-checks and limitations.
+
+## What changed in PaperBak 0.1.3?
+
+The Rust and Python readers now use the same rule for tied brightness thresholds, search for slightly displaced headers and borrow alignment information from a neighboring strip when its markers are missing. The Python reader also follows the tick marks on both sides of a Simple sheet. Both readers recovered all four test archives, even when I added a damaged scan to the last set.
+
+I put those lessons into the [second edition of the recovery manual](https://github.com/ekomissarov/paperbak/tree/v0.1.3/docs/recovery). It’s available in ten languages as Markdown and PDF/A-2b. I’d print all 14 pages of the [English manual](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.3/docs/recovery/PaperBak-v1.en.pdf) or the edition the next reader knows best, and keep it with the sheets. I’d also save the Python script and its setup instructions with my digital records.
+
+## Which mode would I choose?
 
 **Compact** mode compresses the file with zstd and encrypts it by default. Anyone recovering an encrypted file needs the passphrase as well as a compatible decoder. If I used Compact to store a recovery key, I’d need a separate plan for passing on that passphrase. Keeping its only copy inside the archive it unlocks would be an easy way to lose everything.
 
 For a short note, I wanted a way to read the sheet with a pencil. That became **Simple** mode. It holds 2,016 file bytes per sheet at the default settings and prints the reading instructions alongside the data.
 
-Here’s the first byte of the [Simple example](https://github.com/ekomissarov/paperbak/blob/v0.1.2/demo/simple.pdf). A filled square represents a black cell.
+Here’s the first byte of the [Simple example](https://github.com/ekomissarov/paperbak/blob/v0.1.3/demo/simple.pdf). A filled square represents a black cell.
 
 ```text
 Cell     □   ■   □   ■   □   □   □   □
@@ -112,32 +135,33 @@ Add the values under the two black cells. You get 64 + 16 = 80, the ASCII code f
 I also scanned that sheet and recovered the original 64-byte text file automatically. The pencil is a fallback. It’s also a reminder that anyone holding a Simple sheet can read it. There’s no encryption in this mode.
 
 {{< anchor "download-paperbak-011" >}}
+{{< anchor "download-paperbak-012" >}}
 
-## Download PaperBak 0.1.2
+## Download PaperBak 0.1.3
 
-**The archive format is still v1.** If you printed a backup with 0.1.0 or 0.1.1, you can use the new app to read it. There’s no need to reprint anything.
+**The archive format is still v1.** You can read existing PaperBak PDFs and printed sheets with 0.1.3. There’s no need to reprint your backups.
 
-Download the installer and its matching checksum from the same row. The [combined checksum file](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/SHA256SUMS) covers all three installers.
+Download the installer and its matching checksum from the same row. The [combined checksum file](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/SHA256SUMS) covers all three installers.
 
 | System | Download | Checksum |
 |---|---|---|
-| macOS 13 or later · Apple Silicon | [DMG](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/PaperBak-0.1.2-macOS-arm64.dmg) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/PaperBak-0.1.2-macOS-arm64.dmg.sha256) |
-| Ubuntu 24.04 · Intel or AMD | [DEB for amd64](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/paperbak_0.1.2_amd64.deb) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/paperbak_0.1.2_amd64.deb.sha256) |
-| Ubuntu 24.04 · 64-bit ARM | [DEB for arm64](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/paperbak_0.1.2_arm64.deb) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.2/paperbak_0.1.2_arm64.deb.sha256) |
+| macOS 13 or later · Apple Silicon | [DMG](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/PaperBak-0.1.3-macOS-arm64.dmg) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/PaperBak-0.1.3-macOS-arm64.dmg.sha256) |
+| Ubuntu 24.04 · Intel or AMD | [DEB for amd64](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/paperbak_0.1.3_amd64.deb) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/paperbak_0.1.3_amd64.deb.sha256) |
+| Ubuntu 24.04 · 64-bit ARM | [DEB for arm64](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/paperbak_0.1.3_arm64.deb) | [SHA-256](https://github.com/ekomissarov/paperbak/releases/download/v0.1.3/paperbak_0.1.3_arm64.deb.sha256) |
 
-On **macOS**, [verify the download](https://github.com/ekomissarov/paperbak/blob/v0.1.2/README.md#install-on-macos), open the DMG and drag PaperBak into Applications. The app is signed locally and hasn’t been notarized by Apple, so macOS may block the first launch.
+On **macOS**, [verify the download](https://github.com/ekomissarov/paperbak/blob/v0.1.3/README.md#install-on-macos), open the DMG and drag PaperBak into Applications. The app is signed locally and hasn’t been notarized by Apple, so macOS may block the first launch.
 
-On **Ubuntu**, run `dpkg --print-architecture` to pick the right DEB. Save it alongside its checksum and follow the [Ubuntu installation instructions](https://github.com/ekomissarov/paperbak/blob/v0.1.2/README.md#install-on-ubuntu). The package includes both the desktop app and the command-line tool.
+On **Ubuntu**, run `dpkg --print-architecture` to pick the right DEB. Save it alongside its checksum and follow the [Ubuntu installation instructions](https://github.com/ekomissarov/paperbak/blob/v0.1.3/README.md#install-on-ubuntu). The package includes the desktop app, the command-line tool and all ten recovery manuals.
 
 ### Download the independent Python decoder
 
-[Download paperbak_restore.py](https://raw.githubusercontent.com/ekomissarov/paperbak/v0.1.2/recovery/paperbak_restore.py) · [Setup and dependencies](https://github.com/ekomissarov/paperbak/blob/v0.1.2/README.md#recover-with-python)
+[Download paperbak_restore.py](https://raw.githubusercontent.com/ekomissarov/paperbak/v0.1.3/recovery/paperbak_restore.py) · [Setup and dependencies](https://github.com/ekomissarov/paperbak/blob/v0.1.3/README.md#recover-with-python)
 
 The Python decoder is a separate download. It reads Compact and Simple archives from PNG or TIFF scans and PaperBak PDFs. You’ll need Python 3.10 or later and the packages listed in the setup guide. If your browser displays the source, save it as `paperbak_restore.py`.
 
 ## Try losing a page yourself
 
-You can repeat the missing-page experiment without a printer. Download the [three-page PDF](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.2/demo/parity-test.pdf) and the [original image](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.2/demo/julia.png), then open PaperBak.
+You can repeat the missing-page experiment without a printer. Download the [three-page PDF](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.3/demo/parity-test.pdf) and the [original image](https://github.com/ekomissarov/paperbak/raw/refs/tags/v0.1.3/demo/julia.png), then open PaperBak.
 
 1. Choose **Restore**, click **Add PDF or scans**, and select `parity-test.pdf`. This example is unencrypted.
 2. Click **×** next to page 2. This removes it from the recovery list and leaves the PDF untouched.
@@ -168,4 +192,4 @@ For a real archive, I’d add why the file matters and what to do with it once i
 
 I’d verify the physical copy against the original before filing it, then follow the [Library of Congress storage guidance](https://ask.loc.gov/preservation/faq/445765). I’d use an acid-free, lignin-free folder in a cool, dark place with stable humidity, away from pipes, attics and damp basements. I’d keep another copy elsewhere and periodically repeat the scan while I still had a good original to print from.
 
-There’s one last test I’d like to run. I’d hand the folder to someone who has never used PaperBak, leave the room, and see if they can recover the file. Every question they have to ask me is something I forgot to put in the folder.
+The four trials answered a question about writing software from a specification. My next test is about the person who inherits the folder. I’d hand it to someone who has never used PaperBak, leave the room and see if they can recover the file. Every question they have to ask me is something I forgot to put in the folder.
